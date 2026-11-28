@@ -139,7 +139,7 @@ namespace UI.Controls
             lblSelectPayment.Name = "lblSelectPayment";
             lblSelectPayment.Size = new Size(128, 23);
             lblSelectPayment.TabIndex = 1;
-            lblSelectPayment.Text = "Select Payment";
+            lblSelectPayment.Text = "Payment Mode";
             lblSelectPayment.UseMnemonic = false;
             // 
             // lblListTitle

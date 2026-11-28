@@ -39,7 +39,9 @@ namespace UI
             dgvGuests.DataSource = null;
             dgvGuests.DataSource = guests;
 
+            // Keep internal ID and detail fields hidden
             if (dgvGuests.Columns["GuestId"] != null) dgvGuests.Columns["GuestId"].Visible = false;
+            if (dgvGuests.Columns["GuestCode"] != null) dgvGuests.Columns["GuestCode"].Visible = false;
             if (dgvGuests.Columns["FirstName"] != null) dgvGuests.Columns["FirstName"].Visible = false;
             if (dgvGuests.Columns["LastName"] != null) dgvGuests.Columns["LastName"].Visible = false;
             if (dgvGuests.Columns["MI"] != null) dgvGuests.Columns["MI"].Visible = false;
@@ -49,40 +51,33 @@ namespace UI
             if (dgvGuests.Columns["IDNum"] != null) dgvGuests.Columns["IDNum"].Visible = false;
             if (dgvGuests.Columns["IsActive"] != null) dgvGuests.Columns["IsActive"].Visible = false;
 
-            if (dgvGuests.Columns["GuestCode"] != null)
-            {
-                dgvGuests.Columns["GuestCode"].Visible = true;
-                dgvGuests.Columns["GuestCode"].HeaderText = "Guest Code";
-                dgvGuests.Columns["GuestCode"].DisplayIndex = 0;
-            }
-
             if (dgvGuests.Columns["ContactNo"] != null)
             {
                 dgvGuests.Columns["ContactNo"].Visible = true;
-                dgvGuests.Columns["ContactNo"].HeaderText = "Contact Num";
-                dgvGuests.Columns["ContactNo"].DisplayIndex = 1;
+                dgvGuests.Columns["ContactNo"].HeaderText = "Contact Number";
+                dgvGuests.Columns["ContactNo"].DisplayIndex = 0;
             }
 
             if (dgvGuests.Columns["FullName"] != null)
             {
                 dgvGuests.Columns["FullName"].Visible = true;
                 dgvGuests.Columns["FullName"].HeaderText = "Full Name";
-                dgvGuests.Columns["FullName"].DisplayIndex = 2;
+                dgvGuests.Columns["FullName"].DisplayIndex = 1;
             }
 
             if (dgvGuests.Columns["Email"] != null)
             {
                 dgvGuests.Columns["Email"].Visible = true;
                 dgvGuests.Columns["Email"].HeaderText = "Email";
-                dgvGuests.Columns["Email"].DisplayIndex = 3;
+                dgvGuests.Columns["Email"].DisplayIndex = 2;
             }
 
             if (dgvGuests.Columns["CreatedAt"] != null)
             {
                 dgvGuests.Columns["CreatedAt"].Visible = true;
-                dgvGuests.Columns["CreatedAt"].HeaderText = "Created At";
+                dgvGuests.Columns["CreatedAt"].HeaderText = "Date Added";
                 dgvGuests.Columns["CreatedAt"].DefaultCellStyle.Format = "yyyy-MM-dd";
-                dgvGuests.Columns["CreatedAt"].DisplayIndex = 4;
+                dgvGuests.Columns["CreatedAt"].DisplayIndex = 3;
             }
 
             lblTotalCount.Text = "Total Guests: " + guests.Count.ToString();
@@ -222,9 +217,8 @@ namespace UI
                 {
                     dgvGuests.ClearSelection();
                     row.Selected = true;
-                    // Scroll the DataGridView so the found row is visible
                     dgvGuests.FirstDisplayedScrollingRowIndex = i;
-                    // 4. Automatically populate all the textboxes on the left
+
                     selectedGuestId = Convert.ToInt32(row.Cells["GuestId"].Value);
                     txtGuestCode.Text = guestCode;
                     txtMobileNumber.Text = contactNo;
@@ -238,10 +232,9 @@ namespace UI
                     txtIDNumber.Text = row.Cells["IDNum"].Value.ToString();
                     isFound = true;
                     MessageBox.Show("Guest found! (ID: " + guestCode + ")", "Search Match", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    break; // Stop at the first match
+                    break;
                 }
             }
-            // 5. If no guest matched the search
             if (isFound == false)
             {
                 MessageBox.Show("No guest found matching: " + keyword, "Search Result", MessageBoxButtons.OK, MessageBoxIcon.Warning);

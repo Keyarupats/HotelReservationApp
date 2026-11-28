@@ -90,5 +90,14 @@ namespace HotelReservation.BusinessLogic.Controller
             return rooms;
         }
 
+        public List<RoomModel> GetRoomsByDateRange(DateTime endDate)
+        {
+            if (endDate.Date < DateTime.Today)
+            {
+                endDate = DateTime.Today;
+            }
+            return roomRepository.GetRoomsByDateRange(endDate);
+        }
+
     }
 }

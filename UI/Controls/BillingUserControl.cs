@@ -83,8 +83,8 @@ namespace UI.Controls
             txtCheckIn.Clear();
             txtExpectedCheckOut.Clear();
             txtNow.Clear();
-            txtTimePast.Clear();
             nudOverstayHours.Value = 0;
+            UpdateTimePastDisplay();
             foodTable.Rows.Clear();
             RecalculateTotals();
         }
@@ -107,32 +107,51 @@ namespace UI.Controls
             txtChildren.Text = currentStay.Children.ToString();
             txtCheckIn.Text = currentStay.CheckIn.ToString("MMM dd, yyyy  hh:mm tt");
             txtExpectedCheckOut.Text = currentStay.ExpectedCheckOut.ToString("MMM dd, yyyy  hh:mm tt");
+            txtNow.Text = DateTime.Now.ToString("MMM dd, yyyy  hh:mm tt");
 
-            DateTime now = DateTime.Now;
-            txtNow.Text = now.ToString("MMM dd, yyyy  hh:mm tt");
-
-            TimeSpan late = now - currentStay.ExpectedCheckOut;
-            if (late.TotalMinutes > 0)
-            {
-                txtTimePast.Text = $"{(int)late.TotalHours} h {late.Minutes} min";
-                txtTimePast.ForeColor = Color.DarkOrange;
-
-                int suggestedHours = (int)late.TotalHours + (late.Minutes >= 30 ? 1 : 0);
-                nudOverstayHours.Value = Math.Min((decimal)suggestedHours, nudOverstayHours.Maximum);
-            }
-            else
-            {
-                txtTimePast.Text = "On time";
-                txtTimePast.ForeColor = Color.Green;
-                nudOverstayHours.Value = 0;
-            }
+            // Default to 0 ("On-Time" in green) until front desk increments nudOverstayHours
+            nudOverstayHours.Value = 0;
+            UpdateTimePastDisplay();
 
             RecalculateTotals();
         }
 
         private void nudOverstayHours_ValueChanged(object sender, EventArgs e)
         {
+            UpdateTimePastDisplay();
             RecalculateTotals();
+        }
+
+        private void UpdateTimePastDisplay()
+        {
+            int steps = (int)nudOverstayHours.Value;
+
+            if (steps <= 0)
+            {
+                txtTimePast.Text = "On-Time";
+                txtTimePast.ForeColor = Color.Green;
+                return;
+            }
+
+            int totalMinutes = steps * 30;
+            int hours = totalMinutes / 60;
+            int mins = totalMinutes % 60;
+
+            if (hours == 0)
+            {
+                txtTimePast.Text = $"{mins} Mins";
+            }
+            else if (mins == 0)
+            {
+                txtTimePast.Text = hours == 1 ? "1 Hour" : $"{hours} Hours";
+            }
+            else
+            {
+                string hourText = hours == 1 ? "1 Hour" : $"{hours} Hours";
+                txtTimePast.Text = $"{hourText} {mins} Mins";
+            }
+
+            txtTimePast.ForeColor = Color.Red;
         }
 
         private void btnAddFood_Click(object sender, EventArgs e)
@@ -222,6 +241,7 @@ namespace UI.Controls
                 FoodCharge = foodCharge,
                 FoodOrders = orders
             };
+
             Control container = this.Parent;
             if (container != null)
             {
@@ -285,9 +305,9 @@ namespace UI.Controls
             lblRoomChargeValue.Text = Peso(roomCharge);
             lblOverstayValue.Text = Peso(overstayCharge);
             lblFoodValue.Text = Peso(foodCharge);
-            lblSubtotalValue.Text = Peso(subTotal); 
-            lblVatValue.Text = Peso(vat);           
-            lblGrandTotalValue.Text = Peso(grandTotal); 
+            lblSubtotalValue.Text = Peso(subTotal);
+            lblVatValue.Text = Peso(vat);
+            lblGrandTotalValue.Text = Peso(grandTotal);
         }
 
         private void BuildFoodTable()

@@ -7,7 +7,7 @@
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectVersion>4.1</ProjectVersion>
     <ProjectGuid>{d1170b68-97eb-408e-8c35-2f430af4adfb}</ProjectGuid>
-    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider</DSP>
     <OutputType>Database</OutputType>
     <RootPath>
     </RootPath>
@@ -95,6 +95,7 @@
     <Build Include="dbo\StoredProc\Reservation\spAddReservationAddOn.sql" />
     <Build Include="dbo\StoredProc\Billings\spGetCompletedTransactions.sql" />
     <Build Include="dbo\StoredProc\Rooms\spGetRoomsByDate.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spGetRoomsByDateRange.sql" />
   </ItemGroup>
   <ItemGroup>
     <None Include="DB.publish.xml" />

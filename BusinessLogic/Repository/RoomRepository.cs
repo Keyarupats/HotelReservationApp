@@ -154,5 +154,42 @@ namespace HotelReservation.BusinessLogic.Repository
                 }
             }
         }
+
+        public List<RoomModel> GetRoomsByDateRange(DateTime endDate)
+        {
+            List<RoomModel> rooms = new List<RoomModel>();
+
+            using (SqlConnection conn = new SqlConnection(connectionString))
+            {
+                using (SqlCommand cmd = new SqlCommand("spGetRoomsByDateRange", conn))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.Add("@EndDate", SqlDbType.Date).Value = endDate.Date;
+
+                    conn.Open();
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            rooms.Add(new RoomModel
+                            {
+                                RoomId = Convert.ToInt32(reader["RoomId"]),
+                                RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
+                                TypeName = reader["TypeName"].ToString(),
+                                RatePerAdult = Convert.ToDecimal(reader["RatePerAdult"]),
+                                OverstayRatePerHour = Convert.ToDecimal(reader["OverstayRatePerHour"]),
+                                StayHours = Convert.ToInt32(reader["StayHours"]),
+                                BedCount = Convert.ToInt32(reader["BedCount"]),
+                                MaxAdults = Convert.ToInt32(reader["MaxAdults"]),
+                                MaxChildren = Convert.ToInt32(reader["MaxChildren"]),
+                                Status = reader["EffectiveStatus"].ToString()
+                            });
+                        }
+                    }
+                }
+            }
+
+            return rooms;
+        }
     }
 }
