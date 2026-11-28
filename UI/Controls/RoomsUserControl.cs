@@ -25,16 +25,17 @@ namespace UI
             cmbRoomType.Items.Add("Suite");
             cmbRoomType.SelectedIndex = 0;
 
+            lblViewDate.Text = "Until:";
+            dtpViewDate.MinDate = DateTime.Today;
             dtpViewDate.Value = DateTime.Today;
 
             ResetStatusIndicators();
-
             LoadRooms();
         }
 
         private void RoomsUserControl_Load(object sender, EventArgs e)
         {
-            RefreshRoomView();
+            dtpViewDate.MinDate = DateTime.Today;
             if (flpRooms != null && flpRooms.Controls.Count == 0)
             {
                 LoadRooms();
@@ -86,7 +87,7 @@ namespace UI
 
             lblAvailable.Top = 25;
             pnlUnderlineAvailable.Visible = true;
-            SetLabelClickable(lblAvailable, false); 
+            SetLabelClickable(lblAvailable, false);
             activeStatusFilter = "Available";
 
             if (UserSession.CurrentRole == "Admin")
@@ -103,7 +104,7 @@ namespace UI
 
             lblReserved.Top = 25;
             pnlUnderlineReserved.Visible = true;
-            SetLabelClickable(lblReserved, false); 
+            SetLabelClickable(lblReserved, false);
             activeStatusFilter = "Reserved";
 
             LoadRooms();
@@ -115,7 +116,7 @@ namespace UI
 
             lblOccupied.Top = 25;
             pnlUnderlineOccupied.Visible = true;
-            SetLabelClickable(lblOccupied, false); 
+            SetLabelClickable(lblOccupied, false);
             activeStatusFilter = "Occupied";
 
             LoadRooms();
@@ -127,7 +128,7 @@ namespace UI
 
             lblCleaning.Top = 25;
             pnlUnderlineCleaning.Visible = true;
-            SetLabelClickable(lblCleaning, false); 
+            SetLabelClickable(lblCleaning, false);
             activeStatusFilter = "Cleaning";
 
             LoadRooms();
@@ -139,12 +140,11 @@ namespace UI
 
             lblMaintenance.Top = 25;
             pnlUnderlineMaintenance.Visible = true;
-            SetLabelClickable(lblMaintenance, false); 
+            SetLabelClickable(lblMaintenance, false);
             activeStatusFilter = "Maintenance";
 
             LoadRooms();
         }
-
 
         public void LoadRooms()
         {
@@ -161,7 +161,9 @@ namespace UI
             {
                 tierFilter = cmbRoomType.SelectedItem.ToString().Trim();
             }
-            List<RoomModel> allRooms = roomController.GetRooms("All");
+
+            DateTime endDate = dtpViewDate != null ? dtpViewDate.Value.Date : DateTime.Today;
+            List<RoomModel> allRooms = roomController.GetRoomsByDateRange(endDate);
 
             if (allRooms == null || allRooms.Count == 0)
             {
@@ -178,17 +180,10 @@ namespace UI
             for (int i = 0; i < allRooms.Count; i++)
             {
                 RoomModel room = allRooms[i];
-                bool matchesTier = false;
-                bool matchesStatus = false;
-
-                if (tierFilter == "ALL" || string.Equals(room.TypeName.Trim(), tierFilter, StringComparison.OrdinalIgnoreCase))
-                {
-                    matchesTier = true;
-                }
-                if (activeStatusFilter == "All" || string.Equals(room.Status.Trim(), activeStatusFilter, StringComparison.OrdinalIgnoreCase))
-                {
-                    matchesStatus = true;
-                }
+                bool matchesTier = tierFilter == "ALL" ||
+                                   string.Equals(room.TypeName.Trim(), tierFilter, StringComparison.OrdinalIgnoreCase);
+                bool matchesStatus = activeStatusFilter == "All" ||
+                                     string.Equals(room.Status.Trim(), activeStatusFilter, StringComparison.OrdinalIgnoreCase);
 
                 if (matchesTier && matchesStatus)
                 {
@@ -204,7 +199,7 @@ namespace UI
 
         public void RefreshRoomView()
         {
-            List<RoomModel> rooms = roomController.GetRooms(null);
+            LoadRooms();
         }
 
         private void OnRoomCard_Clicked(object sender, EventArgs e)
@@ -351,7 +346,6 @@ namespace UI
 
                     string tier = cmbTierSelect.SelectedItem.ToString();
 
-                    // Check live availability at the exact moment the button is clicked
                     List<RoomModel> currentRooms = roomController.GetRooms(tier);
                     bool hasAvailableRoom = currentRooms.Exists(r =>
                         string.Equals(r.TypeName.Trim(), tier, StringComparison.OrdinalIgnoreCase) &&

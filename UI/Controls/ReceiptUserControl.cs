@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using HotelReservation.BusinessLogic.Repository;
@@ -17,7 +18,8 @@ namespace UI.Controls
 
         private readonly BillingRepository billingRepo = new BillingRepository();
         private readonly PrintDocument printDocument = new PrintDocument();
-        private List<ReceiptData> receipts = new List<ReceiptData>();
+        private List<ReceiptData> allReceipts = new List<ReceiptData>();
+        private List<ReceiptData> filteredReceipts = new List<ReceiptData>();
         private bool suppressEvents;
 
         private class ReceiptLine
@@ -43,12 +45,12 @@ namespace UI.Controls
             public decimal Tendered;
             public decimal Change;
             public string ReferenceNumber;
-            public override string ToString() { return ReceiptNo + " - " + GuestName; }
         }
 
         public ReceiptUserControl()
         {
             InitializeComponent();
+            lblSelectPayment.Text = "Payment Mode";
             StyleGrid(dgvPayments);
             printDocument.PrintPage += PrintDocument_PrintPage;
         }
@@ -56,7 +58,20 @@ namespace UI.Controls
         private void ReceiptUserControl_Load(object sender, EventArgs e)
         {
             if (DesignMode) return;
+            InitializePaymentModeCombo();
             LoadReceipts();
+        }
+
+        private void InitializePaymentModeCombo()
+        {
+            suppressEvents = true;
+            cmbPayment.DataSource = null;
+            cmbPayment.Items.Clear();
+            cmbPayment.Items.Add("");
+            cmbPayment.Items.Add("Cash");
+            cmbPayment.Items.Add("Card/e-Wallet (QR)");
+            cmbPayment.SelectedIndex = 0;
+            suppressEvents = false;
         }
 
         public void LoadReceipts()
@@ -64,66 +79,125 @@ namespace UI.Controls
             try
             {
                 DataTable dt = billingRepo.GetCompletedTransactionsRaw();
-                receipts = new List<ReceiptData>();
+                allReceipts = new List<ReceiptData>();
 
-                foreach (DataRow row in dt.Rows)
+                // Group simultaneous checkouts by GuestId and checkout minute (handles 2-room bookings)
+                var groups = dt.AsEnumerable().GroupBy(row => new
                 {
-                    ReceiptData r = new ReceiptData();
-                    r.ReceiptNo = "RES-" + Convert.ToInt32(row["ReservationId"]).ToString("D4");
-                    r.PaidAt = row["ActualCheckOutDateTime"] != DBNull.Value ? Convert.ToDateTime(row["ActualCheckOutDateTime"]) : DateTime.Now;
-                    r.GuestName = row["GuestName"].ToString();
-                    r.Room = "Room " + row["RoomId"].ToString();
-                    r.CheckIn = Convert.ToDateTime(row["CheckInDateTime"]);
+                    GuestId = Convert.ToInt32(row["GuestId"]),
+                    CheckOutKey = row["ActualCheckOutDateTime"] != DBNull.Value
+                        ? Convert.ToDateTime(row["ActualCheckOutDateTime"]).ToString("yyyy-MM-dd HH:mm")
+                        : row["ReservationId"].ToString()
+                });
+
+                foreach (var grp in groups)
+                {
+                    var first = grp.First();
+                    ReceiptData r = new ReceiptData
+                    {
+                        PaidAt = first["ActualCheckOutDateTime"] != DBNull.Value
+                            ? Convert.ToDateTime(first["ActualCheckOutDateTime"])
+                            : DateTime.Now,
+                        GuestName = first["GuestName"].ToString(),
+                        CheckIn = Convert.ToDateTime(first["CheckInDateTime"]),
+                        PaymentMethod = first["PaymentMethod"].ToString()
+                    };
                     r.CheckOut = r.PaidAt;
 
-                    decimal roomCharge = Convert.ToDecimal(row["RoomCharge"]);
-                    decimal overstayCharge = Convert.ToDecimal(row["OverstayCharge"]);
-                    decimal foodCharge = Convert.ToDecimal(row["FoodCharge"]);
+                    var receiptCodes = new List<string>();
+                    var roomNumbers = new List<string>();
+                    decimal totalRoomCharge = 0m;
+                    decimal totalFoodCharge = 0m;
+                    decimal maxAmountPaid = 0m;
+                    decimal maxChangeDue = 0m;
+                    string referenceNo = "";
 
-                    if (roomCharge > 0)
-                        r.Lines.Add(new ReceiptLine { Description = "Room Accommodation", Quantity = 1, Amount = roomCharge });
+                    foreach (DataRow row in grp)
+                    {
+                        int resId = Convert.ToInt32(row["ReservationId"]);
+                        string roomId = row["RoomId"].ToString();
+                        string typeName = dt.Columns.Contains("TypeName") ? row["TypeName"].ToString() : "";
+                        decimal rowRoomCharge = Convert.ToDecimal(row["RoomCharge"]);
+                        decimal rowFoodCharge = Convert.ToDecimal(row["FoodCharge"]);
+                        decimal rowPaid = row["AmountPaid"] != DBNull.Value ? Convert.ToDecimal(row["AmountPaid"]) : 0m;
+                        decimal rowChange = row["ChangeDue"] != DBNull.Value ? Convert.ToDecimal(row["ChangeDue"]) : 0m;
+
+                        receiptCodes.Add("RES-" + resId.ToString("D4"));
+                        roomNumbers.Add(roomId);
+                        totalRoomCharge += rowRoomCharge;
+                        totalFoodCharge += rowFoodCharge;
+
+                        if (rowPaid > maxAmountPaid)
+                        {
+                            maxAmountPaid = rowPaid;
+                            maxChangeDue = rowChange;
+                        }
+
+                        if (string.IsNullOrWhiteSpace(referenceNo) && row["PaymentReference"] != DBNull.Value)
+                        {
+                            referenceNo = row["PaymentReference"].ToString();
+                        }
+
+                        string roomLabel = string.IsNullOrWhiteSpace(typeName)
+                            ? $"Room {roomId}"
+                            : $"Room {roomId} ({typeName})";
+
+                        if (rowRoomCharge > 0)
+                        {
+                            r.Lines.Add(new ReceiptLine
+                            {
+                                Description = roomLabel,
+                                Quantity = 1,
+                                Amount = rowRoomCharge
+                            });
+                        }
+                    }
+
+                    r.ReceiptNo = string.Join(" / ", receiptCodes);
+                    r.Room = string.Join(" & ", roomNumbers);
+
+                    // Reconstruct overstay if settled grand total exceeded room + food + 12% VAT
+                    decimal settledNet = maxAmountPaid > 0 ? (maxAmountPaid - maxChangeDue) : 0m;
+                    decimal expectedBase = totalRoomCharge + totalFoodCharge;
+                    decimal expectedWithVat = Math.Round(expectedBase * 1.12m, 2);
+                    decimal overstayCharge = 0m;
+
+                    if (settledNet > expectedWithVat + 0.05m)
+                    {
+                        overstayCharge = Math.Round((settledNet / 1.12m) - expectedBase, 2);
+                    }
+
                     if (overstayCharge > 0)
-                        r.Lines.Add(new ReceiptLine { Description = "Overstay Fee", Quantity = 1, Amount = overstayCharge });
-                    if (foodCharge > 0)
-                        r.Lines.Add(new ReceiptLine { Description = "Food & Service Add-ons", Quantity = 1, Amount = foodCharge });
+                    {
+                        r.Lines.Add(new ReceiptLine
+                        {
+                            Description = "Overstay Fee",
+                            Quantity = 1,
+                            Amount = overstayCharge
+                        });
+                    }
 
-                    r.SubTotal = roomCharge + overstayCharge + foodCharge;
+                    if (totalFoodCharge > 0)
+                    {
+                        r.Lines.Add(new ReceiptLine
+                        {
+                            Description = "Food & Service Add-ons",
+                            Quantity = 1,
+                            Amount = totalFoodCharge
+                        });
+                    }
+
+                    r.SubTotal = totalRoomCharge + overstayCharge + totalFoodCharge;
                     r.VatAmount = Math.Round(r.SubTotal * 0.12m, 2);
-                    r.Total = r.SubTotal + r.VatAmount;
+                    r.Total = settledNet > 0 ? settledNet : (r.SubTotal + r.VatAmount);
+                    r.Tendered = maxAmountPaid > 0 ? maxAmountPaid : r.Total;
+                    r.Change = maxChangeDue;
+                    r.ReferenceNumber = referenceNo;
 
-                    r.PaymentMethod = row["PaymentMethod"].ToString();
-                    r.Tendered = row["AmountPaid"] != DBNull.Value ? Convert.ToDecimal(row["AmountPaid"]) : r.Total;
-                    r.Change = row["ChangeDue"] != DBNull.Value ? Convert.ToDecimal(row["ChangeDue"]) : 0m;
-                    r.ReferenceNumber = row["PaymentReference"] != DBNull.Value ? row["PaymentReference"].ToString() : "";
-
-                    receipts.Add(r);
+                    allReceipts.Add(r);
                 }
 
-                DataTable table = new DataTable();
-                table.Columns.Add("Receipt", typeof(string));
-                table.Columns.Add("Guest", typeof(string));
-                table.Columns.Add("Room", typeof(string));
-                table.Columns.Add("Total", typeof(string));
-
-                foreach (ReceiptData r in receipts)
-                {
-                    table.Rows.Add(r.ReceiptNo, r.GuestName, r.Room, "₱" + r.Total.ToString("N2"));
-                }
-
-                suppressEvents = true;
-                dgvPayments.DataSource = table;
-                cmbPayment.DataSource = null;
-                cmbPayment.DataSource = receipts;
-                suppressEvents = false;
-
-                if (receipts.Count > 0)
-                {
-                    ShowReceipt(0);
-                }
-                else
-                {
-                    txtReceiptPreview.Text = "No completed check-out transactions found.";
-                }
+                ApplyPaymentModeFilter();
             }
             catch (Exception ex)
             {
@@ -131,10 +205,49 @@ namespace UI.Controls
             }
         }
 
+        private void ApplyPaymentModeFilter()
+        {
+            lblErrorMessage.Text = "";
+            string selectedMode = cmbPayment.SelectedItem?.ToString() ?? "";
+
+            DataTable table = new DataTable();
+            table.Columns.Add("Guests", typeof(string));
+            table.Columns.Add("Rooms", typeof(string));
+            table.Columns.Add("Total", typeof(string));
+
+            if (string.IsNullOrWhiteSpace(selectedMode))
+            {
+                filteredReceipts.Clear();
+                dgvPayments.DataSource = table;
+                txtReceiptPreview.Clear();
+                return;
+            }
+
+            filteredReceipts = allReceipts
+                .Where(r => string.Equals(r.PaymentMethod.Trim(), selectedMode.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            foreach (ReceiptData r in filteredReceipts)
+            {
+                table.Rows.Add(r.GuestName, r.Room, "₱" + r.Total.ToString("N2"));
+            }
+
+            dgvPayments.DataSource = table;
+
+            if (filteredReceipts.Count > 0)
+            {
+                ShowReceipt(0);
+            }
+            else
+            {
+                txtReceiptPreview.Text = $"No completed transactions found for {selectedMode}.";
+            }
+        }
+
         private void cmbPayment_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (suppressEvents || cmbPayment.SelectedIndex < 0) return;
-            ShowReceipt(cmbPayment.SelectedIndex);
+            if (suppressEvents) return;
+            ApplyPaymentModeFilter();
         }
 
         private void dgvPayments_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -145,21 +258,17 @@ namespace UI.Controls
 
         private void ShowReceipt(int index)
         {
-            if (index < 0 || index >= receipts.Count) return;
+            if (index < 0 || index >= filteredReceipts.Count) return;
 
-            suppressEvents = true;
-            cmbPayment.SelectedIndex = index;
             if (dgvPayments.Rows.Count > index)
             {
                 dgvPayments.ClearSelection();
                 dgvPayments.Rows[index].Selected = true;
             }
-            suppressEvents = false;
 
             lblErrorMessage.Text = "";
-
             txtReceiptPreview.Clear();
-            BuildRichReceipt(receipts[index]);
+            BuildRichReceipt(filteredReceipts[index]);
         }
 
         private void BuildRichReceipt(ReceiptData r)
@@ -173,7 +282,6 @@ namespace UI.Controls
             AppendCentered(HotelAddress + "\n");
             AppendCentered(equals + "\n\n");
 
-            // Meta Info
             AppendLeft("VAT REG TIN  : 211-298-185-0000\n");
             AppendLeft("Terminal S/N : HOTEL-POS22-0925221805\n");
             AppendLeft("Terminal SPM : SP062021-048-0092\n");
@@ -184,7 +292,6 @@ namespace UI.Controls
             AppendCentered("*** ACKNOWLEDGMENT RECEIPT ***\n");
             AppendCentered(dashes + "\n\n");
 
-            // Guest & Stay Info
             AppendLeft("Guest Name   : " + r.GuestName + "\n");
             AppendLeft("Room Assigned: " + r.Room + "\n");
             AppendLeft("Check-In     : " + r.CheckIn.ToString("yyyy-MM-dd HH:mm") + "\n");
@@ -242,7 +349,7 @@ namespace UI.Controls
             int start = txtReceiptPreview.TextLength;
             txtReceiptPreview.AppendText(text);
             txtReceiptPreview.Select(start, text.Length);
-            txtReceiptPreview.SelectionIndent = 85; // Aligns left text with the centered 44-char dividers
+            txtReceiptPreview.SelectionIndent = 85;
             txtReceiptPreview.SelectionAlignment = HorizontalAlignment.Left;
             txtReceiptPreview.DeselectAll();
         }
@@ -251,7 +358,7 @@ namespace UI.Controls
         {
             lblErrorMessage.Text = "";
 
-            if (string.IsNullOrWhiteSpace(txtReceiptPreview.Text))
+            if (string.IsNullOrWhiteSpace(txtReceiptPreview.Text) || filteredReceipts.Count == 0)
             {
                 lblErrorMessage.Text = "Select a completed transaction first.";
                 return;
@@ -274,72 +381,6 @@ namespace UI.Controls
                 e.Graphics.DrawString(txtReceiptPreview.Text, printFont, Brushes.Black, e.MarginBounds.Left, e.MarginBounds.Top);
             }
             e.HasMorePages = false;
-        }
-
-        private string BuildReceiptText(ReceiptData r)
-        {
-            StringBuilder sb = new StringBuilder();
-            string equals = new string('=', ReceiptWidth);
-            string dashes = new string('-', ReceiptWidth);
-
-            sb.AppendLine(equals);
-            sb.AppendLine(Center(HotelName));
-            sb.AppendLine(Center(HotelAddress));
-            sb.AppendLine(equals);
-            sb.AppendLine("VAT REG TIN: 211-298-185-0000");
-            sb.AppendLine("Terminal S/N : HOTEL-POS22-0925221805");
-            sb.AppendLine("Terminal SPM : SP062021-048-0092");
-            sb.AppendLine("AR No.       : " + r.ReceiptNo.Replace("RES-", "AR-2026-"));
-            sb.AppendLine("Date & Time  : " + r.PaidAt.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine(dashes);
-            sb.AppendLine(Center("*** ACKNOWLEDGMENT RECEIPT ***"));
-            sb.AppendLine(dashes);
-            sb.AppendLine("Guest Name   : " + r.GuestName);
-            sb.AppendLine("Room Assigned: " + r.Room);
-            sb.AppendLine("Check-In     : " + r.CheckIn.ToString("yyyy-MM-dd HH:mm"));
-            sb.AppendLine("Check-Out    : " + r.CheckOut.ToString("yyyy-MM-dd HH:mm"));
-            sb.AppendLine(dashes);
-            sb.AppendLine("DESCRIPTION".PadRight(26) + "QTY".PadLeft(5) + "AMOUNT".PadLeft(13));
-
-            foreach (ReceiptLine line in r.Lines)
-            {
-                string desc = line.Description.Length > 26 ? line.Description.Substring(0, 26) : line.Description;
-                sb.AppendLine(desc.PadRight(26) + line.Quantity.ToString().PadLeft(5) + line.Amount.ToString("N2").PadLeft(13));
-            }
-
-            sb.AppendLine(dashes);
-            sb.AppendLine(TwoColumn("SUBTOTAL (VAT-Excl.)", "PHP " + r.SubTotal.ToString("N2")));
-            sb.AppendLine(TwoColumn("VATable Sales", "PHP " + r.SubTotal.ToString("N2")));
-            sb.AppendLine(TwoColumn("VAT Amount (12%)", "PHP " + r.VatAmount.ToString("N2")));
-            sb.AppendLine(TwoColumn("VAT-Exempt / Zero", "PHP 0.00"));
-            sb.AppendLine(dashes);
-            sb.AppendLine(TwoColumn("GRAND TOTAL", "PHP " + r.Total.ToString("N2")));
-            sb.AppendLine(TwoColumn("PAYMENT METHOD", r.PaymentMethod));
-
-            if (r.PaymentMethod == "Cash")
-            {
-                sb.AppendLine(TwoColumn("CASH TENDERED", "PHP " + r.Tendered.ToString("N2")));
-                sb.AppendLine(TwoColumn("CHANGE DUE", "PHP " + r.Change.ToString("N2")));
-            }
-            else
-            {
-                sb.AppendLine(TwoColumn("REFERENCE NO", r.ReferenceNumber ?? ""));
-            }
-
-            sb.AppendLine(dashes);
-            sb.AppendLine(Center("*** THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX ***"));
-            sb.AppendLine(Center("[ PAID IN FULL ]"));
-            sb.AppendLine(Center("Thank you for staying with us!"));
-            sb.AppendLine(equals);
-
-            return sb.ToString();
-        }
-
-        private static string Center(string text)
-        {
-            if (text.Length >= ReceiptWidth) return text;
-            int left = (ReceiptWidth - text.Length) / 2;
-            return new string(' ', left) + text;
         }
 
         private static string TwoColumn(string left, string right)

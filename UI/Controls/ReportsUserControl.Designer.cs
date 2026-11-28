@@ -21,12 +21,6 @@ namespace UI.Controls
         private void InitializeComponent()
         {
             pnlFilter = new Panel();
-            lblStartDate = new Label();
-            dtpStartDate = new DateTimePicker();
-            lblEndDate = new Label();
-            dtpEndDate = new DateTimePicker();
-            btnFilter = new Button();
-            btnPresetToday = new Button();
             btnPresetMonth = new Button();
             btnPresetYear = new Button();
             btnExportCsv = new Button();
@@ -62,13 +56,7 @@ namespace UI.Controls
             pnlFilter.Controls.Add(btnExportCsv);
             pnlFilter.Controls.Add(btnPresetYear);
             pnlFilter.Controls.Add(btnPresetMonth);
-            pnlFilter.Controls.Add(btnPresetToday);
             pnlFilter.Controls.Add(lblErrorMessage);
-            pnlFilter.Controls.Add(btnFilter);
-            pnlFilter.Controls.Add(dtpEndDate);
-            pnlFilter.Controls.Add(lblEndDate);
-            pnlFilter.Controls.Add(dtpStartDate);
-            pnlFilter.Controls.Add(lblStartDate);
             pnlFilter.Location = new Point(24, 24);
             pnlFilter.Name = "pnlFilter";
             pnlFilter.Size = new Size(1872, 84);
@@ -77,116 +65,42 @@ namespace UI.Controls
             pnlFilter.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             pnlFilter.TabIndex = 0;
             // 
-            // lblStartDate
-            // 
-            lblStartDate.Location = new Point(24, 28);
-            lblStartDate.Name = "lblStartDate";
-            lblStartDate.Text = "Start Date";
-            lblStartDate.ForeColor = Color.FromArgb(44, 62, 80);
-            lblStartDate.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
-            lblStartDate.AutoSize = true;
-            lblStartDate.UseMnemonic = false;
-            lblStartDate.TabIndex = 0;
-            // 
-            // dtpStartDate
-            // 
-            dtpStartDate.Location = new Point(125, 22);
-            dtpStartDate.Name = "dtpStartDate";
-            dtpStartDate.Size = new Size(185, 32);
-            dtpStartDate.Font = new Font("Segoe UI", 11F);
-            dtpStartDate.Format = DateTimePickerFormat.Custom;
-            dtpStartDate.CustomFormat = "MMM dd, yyyy";
-            dtpStartDate.TabIndex = 1;
-            // 
-            // lblEndDate
-            // 
-            lblEndDate.Location = new Point(335, 28);
-            lblEndDate.Name = "lblEndDate";
-            lblEndDate.Text = "End Date";
-            lblEndDate.ForeColor = Color.FromArgb(44, 62, 80);
-            lblEndDate.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
-            lblEndDate.AutoSize = true;
-            lblEndDate.UseMnemonic = false;
-            lblEndDate.TabIndex = 2;
-            // 
-            // dtpEndDate
-            // 
-            dtpEndDate.Location = new Point(425, 22);
-            dtpEndDate.Name = "dtpEndDate";
-            dtpEndDate.Size = new Size(185, 32);
-            dtpEndDate.Font = new Font("Segoe UI", 11F);
-            dtpEndDate.Format = DateTimePickerFormat.Custom;
-            dtpEndDate.CustomFormat = "MMM dd, yyyy";
-            dtpEndDate.TabIndex = 3;
-            // 
-            // btnFilter
-            // 
-            btnFilter.Location = new Point(635, 20);
-            btnFilter.Name = "btnFilter";
-            btnFilter.Size = new Size(145, 38);
-            btnFilter.Text = "Filter Report";
-            btnFilter.BackColor = Color.FromArgb(0, 120, 215);
-            btnFilter.ForeColor = Color.White;
-            btnFilter.FlatStyle = FlatStyle.Flat;
-            btnFilter.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
-            btnFilter.UseVisualStyleBackColor = false;
-            btnFilter.Cursor = Cursors.Hand;
-            btnFilter.FlatAppearance.BorderSize = 0;
-            btnFilter.TabIndex = 4;
-            btnFilter.Click += btnFilter_Click;
-            // 
-            // btnPresetToday
-            // 
-            btnPresetToday.Location = new Point(800, 22);
-            btnPresetToday.Name = "btnPresetToday";
-            btnPresetToday.Size = new Size(85, 34);
-            btnPresetToday.Text = "Today";
-            btnPresetToday.BackColor = Color.FromArgb(241, 243, 245);
-            btnPresetToday.ForeColor = Color.FromArgb(44, 62, 80);
-            btnPresetToday.FlatStyle = FlatStyle.Flat;
-            btnPresetToday.Font = new Font("Segoe UI", 9.5F);
-            btnPresetToday.UseVisualStyleBackColor = false;
-            btnPresetToday.Cursor = Cursors.Hand;
-            btnPresetToday.FlatAppearance.BorderColor = Color.FromArgb(206, 212, 218);
-            btnPresetToday.TabIndex = 5;
-            btnPresetToday.Click += btnPresetToday_Click;
-            // 
             // btnPresetMonth
             // 
-            btnPresetMonth.Location = new Point(893, 22);
+            btnPresetMonth.Location = new Point(24, 22);
             btnPresetMonth.Name = "btnPresetMonth";
-            btnPresetMonth.Size = new Size(105, 34);
+            btnPresetMonth.Size = new Size(125, 38);
             btnPresetMonth.Text = "This Month";
-            btnPresetMonth.BackColor = Color.FromArgb(241, 243, 245);
-            btnPresetMonth.ForeColor = Color.FromArgb(44, 62, 80);
+            btnPresetMonth.BackColor = Color.FromArgb(0, 120, 215);
+            btnPresetMonth.ForeColor = Color.White;
             btnPresetMonth.FlatStyle = FlatStyle.Flat;
-            btnPresetMonth.Font = new Font("Segoe UI", 9.5F);
+            btnPresetMonth.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
             btnPresetMonth.UseVisualStyleBackColor = false;
             btnPresetMonth.Cursor = Cursors.Hand;
-            btnPresetMonth.FlatAppearance.BorderColor = Color.FromArgb(206, 212, 218);
-            btnPresetMonth.TabIndex = 6;
+            btnPresetMonth.FlatAppearance.BorderSize = 0;
+            btnPresetMonth.TabIndex = 0;
             btnPresetMonth.Click += btnPresetMonth_Click;
             // 
             // btnPresetYear
             // 
-            btnPresetYear.Location = new Point(1006, 22);
+            btnPresetYear.Location = new Point(161, 22);
             btnPresetYear.Name = "btnPresetYear";
-            btnPresetYear.Size = new Size(95, 34);
+            btnPresetYear.Size = new Size(115, 38);
             btnPresetYear.Text = "This Year";
             btnPresetYear.BackColor = Color.FromArgb(241, 243, 245);
             btnPresetYear.ForeColor = Color.FromArgb(44, 62, 80);
             btnPresetYear.FlatStyle = FlatStyle.Flat;
-            btnPresetYear.Font = new Font("Segoe UI", 9.5F);
+            btnPresetYear.Font = new Font("Segoe UI", 10F);
             btnPresetYear.UseVisualStyleBackColor = false;
             btnPresetYear.Cursor = Cursors.Hand;
             btnPresetYear.FlatAppearance.BorderColor = Color.FromArgb(206, 212, 218);
-            btnPresetYear.TabIndex = 7;
+            btnPresetYear.TabIndex = 1;
             btnPresetYear.Click += btnPresetYear_Click;
             // 
             // btnExportCsv
             // 
             btnExportCsv.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnExportCsv.Location = new Point(1706, 20);
+            btnExportCsv.Location = new Point(1706, 22);
             btnExportCsv.Name = "btnExportCsv";
             btnExportCsv.Size = new Size(140, 38);
             btnExportCsv.Text = "Export CSV";
@@ -197,21 +111,21 @@ namespace UI.Controls
             btnExportCsv.UseVisualStyleBackColor = false;
             btnExportCsv.Cursor = Cursors.Hand;
             btnExportCsv.FlatAppearance.BorderSize = 0;
-            btnExportCsv.TabIndex = 9;
+            btnExportCsv.TabIndex = 3;
             btnExportCsv.Click += btnExportCsv_Click;
             // 
             // lblErrorMessage
             // 
-            lblErrorMessage.Location = new Point(1120, 26);
+            lblErrorMessage.Location = new Point(300, 27);
             lblErrorMessage.Name = "lblErrorMessage";
-            lblErrorMessage.Size = new Size(560, 28);
+            lblErrorMessage.Size = new Size(900, 28);
             lblErrorMessage.Text = "";
             lblErrorMessage.ForeColor = Color.Red;
             lblErrorMessage.Font = new Font("Segoe UI", 10F, FontStyle.Italic);
             lblErrorMessage.AutoSize = false;
             lblErrorMessage.UseMnemonic = false;
             lblErrorMessage.TextAlign = ContentAlignment.MiddleLeft;
-            lblErrorMessage.TabIndex = 8;
+            lblErrorMessage.TabIndex = 2;
             // 
             // tlpKpiCards
             // 
@@ -442,12 +356,6 @@ namespace UI.Controls
         #endregion
 
         private System.Windows.Forms.Panel pnlFilter;
-        private System.Windows.Forms.Label lblStartDate;
-        private System.Windows.Forms.DateTimePicker dtpStartDate;
-        private System.Windows.Forms.Label lblEndDate;
-        private System.Windows.Forms.DateTimePicker dtpEndDate;
-        private System.Windows.Forms.Button btnFilter;
-        private System.Windows.Forms.Button btnPresetToday;
         private System.Windows.Forms.Button btnPresetMonth;
         private System.Windows.Forms.Button btnPresetYear;
         private System.Windows.Forms.Button btnExportCsv;

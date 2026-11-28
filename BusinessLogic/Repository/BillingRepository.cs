@@ -94,23 +94,30 @@ namespace HotelReservation.BusinessLogic.Repository
             using (SqlConnection conn = new SqlConnection(DatabaseConfig.ConnectionString))
             {
                 string query = @"
-                    SELECT 
-                        res.ReservationId,
-                        (g.FirstName + ' ' + ISNULL(g.MI + '. ', '') + g.LastName) AS GuestName,
-                        res.RoomId,
-                        res.CheckInDateTime,
-                        res.ActualCheckOutDateTime,
-                        ISNULL(res.TotalAmount, 0) AS RoomCharge, 
-                        0.00 AS OverstayCharge, -- Expand if stored separately in tblReservations
-                        0.00 AS FoodCharge,      -- Expand if stored separately
-                        ISNULL(res.PaymentMethod, 'Cash') AS PaymentMethod,
-                        res.AmountPaid,
-                        res.ChangeDue,
-                        res.PaymentReference
-                    FROM tblReservations res
-                    INNER JOIN tblGuests g ON res.GuestId = g.GuestId
-                    WHERE res.Status = 'Completed'
-                    ORDER BY res.ActualCheckOutDateTime DESC;";
+            SELECT 
+                res.ReservationId,
+                res.GuestId,
+                (g.FirstName + ' ' + ISNULL(g.MI + '. ', '') + g.LastName) AS GuestName,
+                res.RoomId,
+                rt.TypeName,
+                res.CheckInDateTime,
+                res.ActualCheckOutDateTime,
+                ISNULL(res.TotalAmount, 0) AS RoomCharge,
+                ISNULL((
+                    SELECT SUM(ao.Quantity * ao.UnitPrice)
+                    FROM tblReservationAddOns ao
+                    WHERE ao.ReservationId = res.ReservationId
+                ), 0.00) AS FoodCharge,
+                ISNULL(res.PaymentMethod, 'Cash') AS PaymentMethod,
+                res.AmountPaid,
+                res.ChangeDue,
+                res.PaymentReference
+            FROM tblReservations res
+            INNER JOIN tblGuests g ON res.GuestId = g.GuestId
+            INNER JOIN tblRooms r ON res.RoomId = r.RoomId
+            INNER JOIN tblRoomTypes rt ON r.RoomTypeId = rt.RoomTypeId
+            WHERE res.Status = 'Completed'
+            ORDER BY res.ActualCheckOutDateTime DESC, res.ReservationId ASC;";
 
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {

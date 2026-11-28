@@ -1,4 +1,5 @@
 ﻿using HotelReservation;
+using Model;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -10,7 +11,7 @@ namespace UI
     public partial class LandingPageForm : Form
     {
         private Label activeNavLabel = null;
-        private readonly Dictionary<Label, int> restingTopPositions = new Dictionary<Label, int>();
+        private readonly Dictionary<Label, Padding> restingMargins = new Dictionary<Label, Padding>();
 
         // Neutral monochrome shadow palette
         private readonly Color activeShadowBackColor = Color.FromArgb(232, 236, 241);
@@ -25,8 +26,53 @@ namespace UI
         private void LandingPageForm_Load(object sender, EventArgs e)
         {
             RegisterNavLabels();
-            SetActiveNav(lblHome);
-            LoadUserContorl(new ReportsUserControl());
+            ApplyRoleBasedNavigation();
+        }
+
+        private void ApplyRoleBasedNavigation()
+        {
+            bool isAdmin = string.Equals(UserSession.CurrentRole?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase);
+
+            lblRoleName.Text = isAdmin ? "ADMIN" : "FRONTDESK";
+
+            flpNav.SuspendLayout();
+
+            if (isAdmin)
+            {
+                // Admin: Home, Rooms, Guests, Receipt
+                lblHome.Visible = true;
+                lblRoom.Visible = true;
+                lblGuests.Visible = true;
+                lblReservation.Visible = false;
+                lblCheckIn.Visible = false;
+                lblBilling.Visible = false;
+                lblReceipt.Visible = true;
+            }
+            else
+            {
+                // Front Desk: Rooms, Guests, Reservation, Check-In, Check-Out and Billing, Receipt
+                lblHome.Visible = false;
+                lblRoom.Visible = true;
+                lblGuests.Visible = true;
+                lblReservation.Visible = true;
+                lblCheckIn.Visible = true;
+                lblBilling.Visible = true;
+                lblReceipt.Visible = true;
+            }
+
+            flpNav.ResumeLayout();
+
+            // Set default active tab and initial view per role
+            if (isAdmin)
+            {
+                SetActiveNav(lblHome);
+                LoadUserContorl(new ReportsUserControl());
+            }
+            else
+            {
+                SetActiveNav(lblRoom);
+                LoadUserContorl(new RoomsUserControl());
+            }
         }
 
         private void RegisterNavLabels()
@@ -46,7 +92,7 @@ namespace UI
             {
                 if (lbl == null) continue;
 
-                restingTopPositions[lbl] = lbl.Top;
+                restingMargins[lbl] = lbl.Margin;
                 lbl.Cursor = Cursors.Hand;
                 lbl.ForeColor = inactiveTextColor;
                 lbl.BackColor = Color.Transparent;
@@ -60,21 +106,24 @@ namespace UI
                 return;
             }
 
+            flpNav.SuspendLayout();
+
             // Reset all navigation labels to resting shadowless state
-            foreach (var entry in restingTopPositions)
+            foreach (var entry in restingMargins)
             {
                 Label lbl = entry.Key;
-                lbl.Top = entry.Value;
+                lbl.Margin = entry.Value;
                 lbl.BackColor = Color.Transparent;
                 lbl.ForeColor = inactiveTextColor;
                 lbl.Font = new Font(lbl.Font.FontFamily, lbl.Font.Size, FontStyle.Regular);
                 lbl.Cursor = Cursors.Hand;
             }
 
-            // Lift active label and apply subtle neutral shadow fill
-            if (restingTopPositions.TryGetValue(targetLabel, out int baseTop))
+            // Lift active label by reducing top margin inside FlowLayoutPanel and apply neutral shadow fill
+            if (restingMargins.TryGetValue(targetLabel, out Padding baseMargin))
             {
-                targetLabel.Top = baseTop - 4;
+                int liftedTop = Math.Max(0, baseMargin.Top - 4);
+                targetLabel.Margin = new Padding(baseMargin.Left, liftedTop, baseMargin.Right, baseMargin.Bottom + 4);
             }
 
             targetLabel.BackColor = activeShadowBackColor;
@@ -82,6 +131,7 @@ namespace UI
             targetLabel.Font = new Font(targetLabel.Font.FontFamily, targetLabel.Font.Size, FontStyle.Bold);
             targetLabel.Cursor = Cursors.Default;
 
+            flpNav.ResumeLayout();
             activeNavLabel = targetLabel;
         }
 

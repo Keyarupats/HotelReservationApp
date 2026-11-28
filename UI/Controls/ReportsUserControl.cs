@@ -12,6 +12,8 @@ namespace UI.Controls
     public partial class ReportsUserControl : UserControl
     {
         private readonly ReportController reportController;
+        private DateTime activeStartDate;
+        private DateTime activeEndDate;
 
         public ReportsUserControl()
         {
@@ -34,50 +36,49 @@ namespace UI.Controls
                 return;
             }
 
-            DateTime today = DateTime.Today;
-            dtpStartDate.Value = new DateTime(today.Year, today.Month, 1);
-            dtpEndDate.Value = today;
-
-            LoadReport();
+            SelectThisMonth();
         }
 
         private void SetFilterControlsEnabled(bool enabled)
         {
-            btnFilter.Enabled = enabled;
-            dtpStartDate.Enabled = enabled;
-            dtpEndDate.Enabled = enabled;
-            btnPresetToday.Enabled = enabled;
             btnPresetMonth.Enabled = enabled;
             btnPresetYear.Enabled = enabled;
             btnExportCsv.Enabled = enabled;
         }
 
-        private void btnFilter_Click(object sender, EventArgs e)
+        private void HighlightActivePreset(Button activeButton)
         {
-            LoadReport();
+            Button[] presets = { btnPresetMonth, btnPresetYear };
+            foreach (Button btn in presets)
+            {
+                bool isActive = btn == activeButton;
+                btn.BackColor = isActive ? Color.FromArgb(0, 120, 215) : Color.FromArgb(241, 243, 245);
+                btn.ForeColor = isActive ? Color.White : Color.FromArgb(44, 62, 80);
+                btn.Font = new Font("Segoe UI Semibold", 10F, isActive ? FontStyle.Bold : FontStyle.Regular);
+                btn.FlatAppearance.BorderSize = isActive ? 0 : 1;
+            }
         }
 
-        private void btnPresetToday_Click(object sender, EventArgs e)
+        private void SelectThisMonth()
         {
             DateTime today = DateTime.Today;
-            dtpStartDate.Value = today;
-            dtpEndDate.Value = today;
+            activeStartDate = new DateTime(today.Year, today.Month, 1);
+            activeEndDate = today;
+            HighlightActivePreset(btnPresetMonth);
             LoadReport();
         }
 
         private void btnPresetMonth_Click(object sender, EventArgs e)
         {
-            DateTime today = DateTime.Today;
-            dtpStartDate.Value = new DateTime(today.Year, today.Month, 1);
-            dtpEndDate.Value = today;
-            LoadReport();
+            SelectThisMonth();
         }
 
         private void btnPresetYear_Click(object sender, EventArgs e)
         {
             DateTime today = DateTime.Today;
-            dtpStartDate.Value = new DateTime(today.Year, 1, 1);
-            dtpEndDate.Value = today;
+            activeStartDate = new DateTime(today.Year, 1, 1);
+            activeEndDate = today;
+            HighlightActivePreset(btnPresetYear);
             LoadReport();
         }
 
@@ -85,18 +86,9 @@ namespace UI.Controls
         {
             lblErrorMessage.Text = "";
 
-            DateTime start = dtpStartDate.Value.Date;
-            DateTime end = dtpEndDate.Value.Date;
-
-            if (start > end)
-            {
-                lblErrorMessage.Text = "Start Date must be on or before End Date.";
-                return;
-            }
-
             try
             {
-                ReportSummaryModel summary = reportController.GetReportSummary(start, end);
+                ReportSummaryModel summary = reportController.GetReportSummary(activeStartDate, activeEndDate);
 
                 DataTable table = new DataTable();
                 table.Columns.Add("Room Type", typeof(string));
@@ -116,7 +108,7 @@ namespace UI.Controls
                 lblStaysValue.Text = summary.CompletedStays.ToString();
                 lblOccupancyValue.Text = summary.OccupancyRate.ToString("0.##") + "%";
 
-                lblFootnote.Text = $"Showing {start:MMM dd, yyyy} to {end:MMM dd, yyyy}";
+                lblFootnote.Text = $"Showing {activeStartDate:MMM dd, yyyy} to {activeEndDate:MMM dd, yyyy}";
             }
             catch (Exception ex)
             {
@@ -160,7 +152,7 @@ namespace UI.Controls
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
                 sfd.Filter = "CSV Files (*.csv)|*.csv";
-                sfd.FileName = $"HotelReport_{dtpStartDate.Value:yyyyMMdd}_to_{dtpEndDate.Value:yyyyMMdd}.csv";
+                sfd.FileName = $"HotelReport_{activeStartDate:yyyyMMdd}_to_{activeEndDate:yyyyMMdd}.csv";
 
                 if (sfd.ShowDialog() != DialogResult.OK)
                 {
@@ -170,7 +162,7 @@ namespace UI.Controls
                 try
                 {
                     StringBuilder sb = new StringBuilder();
-                    sb.AppendLine($"Hotel Revenue & Occupancy Report ({dtpStartDate.Value:MMM dd, yyyy} - {dtpEndDate.Value:MMM dd, yyyy})");
+                    sb.AppendLine($"Hotel Revenue & Occupancy Report ({activeStartDate:MMM dd, yyyy} - {activeEndDate:MMM dd, yyyy})");
                     sb.AppendLine($"Total Revenue,{lblRevenueValue.Text.Replace(",", "")}");
                     sb.AppendLine($"Completed Stays,{lblStaysValue.Text}");
                     sb.AppendLine($"Occupancy Rate,{lblOccupancyValue.Text}");
