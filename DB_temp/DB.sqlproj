@@ -48,7 +48,6 @@
   </PropertyGroup>
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">11.0</VisualStudioVersion>
-    <!-- Default to the v11.0 targets path if the targets file for the current VS version is not found -->
     <SSDTExists Condition="Exists('$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets')">True</SSDTExists>
     <VisualStudioVersion Condition="'$(SSDTExists)' == ''">11.0</VisualStudioVersion>
   </PropertyGroup>
@@ -60,54 +59,69 @@
     <Folder Include="dbo\Table" />
     <Folder Include="dbo\PostScript" />
     <Folder Include="dbo\StoredProc" />
+    <Folder Include="dbo\StoredProc\Amenities" />
+    <Folder Include="dbo\StoredProc\Billings" />
     <Folder Include="dbo\StoredProc\Guests" />
+    <Folder Include="dbo\StoredProc\LogIns" />
+    <Folder Include="dbo\StoredProc\Reports" />
+    <Folder Include="dbo\StoredProc\Reservation" />
     <Folder Include="dbo\StoredProc\Rooms" />
     <Folder Include="dbo\StoredProc\RoomType" />
-    <Folder Include="dbo\StoredProc\Reservation" />
-    <Folder Include="dbo\StoredProc\LogIns" />
-    <Folder Include="dbo\StoredProc\Billings" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="dbo\Table\tblUsers.sql" />
     <Build Include="dbo\Table\tblGuests.sql" />
-    <Build Include="dbo\Table\tblRooms.sql" />
-    <None Include="dbo\PostScript\SeedUsers.sql">
-      <AnsiNulls>Off</AnsiNulls>
-    </None>
     <Build Include="dbo\Table\tblRoomTypes.sql" />
-    <Build Include="dbo\Table\tblReservations.sql" />
-    <Build Include="dbo\StoredProc\Guests\spAddGuests.sql" />
-    <Build Include="dbo\StoredProc\Rooms\spAddRoom.sql" />
-    <Build Include="dbo\StoredProc\Rooms\spGetAllRooms.sql" />
-    <Build Include="dbo\StoredProc\Rooms\spGetAvailableRooms.sql" />
-    <Build Include="dbo\StoredProc\Rooms\spUpdateRoomStatus.sql" />
-    <Build Include="dbo\StoredProc\RoomType\spGetRoomTypes.sql" />
-    <Build Include="dbo\StoredProc\RoomType\spUpdateRoomTypeRate.sql" />
-    <Build Include="dbo\StoredProc\Reservation\spCreateReservation.sql" />
-    <Build Include="dbo\StoredProc\Reservation\spGetReservations.sql" />
-    <Build Include="dbo\StoredProc\Reservation\spUpdateReservationStatus.sql" />
-    <Build Include="dbo\StoredProc\LogIns\spValidateUserCredentials.sql" />
+    <Build Include="dbo\Table\tblRooms.sql" />
+    <Build Include="dbo\Table\tblAmenities.sql" />
     <Build Include="dbo\Table\tblMenuItems.sql" />
+    <Build Include="dbo\Table\tblReservations.sql" />
+    <Build Include="dbo\Table\tblReservationRooms.sql" />
     <Build Include="dbo\Table\tblReservationAddOns.sql" />
+    <Build Include="dbo\Table\tblPayments.sql" />
+    <Build Include="dbo\Table\tblCheckOutCharges.sql" />
+    <Build Include="dbo\StoredProc\Amenities\spGetAllAmenities.sql" />
+    <Build Include="dbo\StoredProc\Billings\spCheckOut.sql" />
     <Build Include="dbo\StoredProc\Billings\spGetMenuItems.sql" />
-    <Build Include="dbo\StoredProc\Billings\spGetOccupiedStaysForBilling.sql" />
-    <Build Include="dbo\StoredProc\Billings\spSettleCheckout.sql" />
-    <Build Include="dbo\StoredProc\Reservation\spAddReservationAddOn.sql" />
-    <Build Include="dbo\StoredProc\Billings\spGetCompletedTransactions.sql" />
-    <Build Include="dbo\StoredProc\Rooms\spGetRoomsByDate.sql" />
-    <Build Include="dbo\StoredProc\Rooms\spGetRoomsByDateRange.sql" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="DB.publish.xml" />
-    <None Include="dbo\PostScript\SeedRooms.sql" />
-    <None Include="dbo\PostScript\SeedGuests.sql" />
-    <PostDeploy Include="dbo\PostScript\Script_1.PostDeployment.sql" />
-    <None Include="dbo\PostScript\SeedMenu.sql" />
-  </ItemGroup>
-  <ItemGroup>
+    <Build Include="dbo\StoredProc\Billings\spGetReceiptDetail.sql" />
+    <Build Include="dbo\StoredProc\Billings\spGetReceiptHistory.sql" />
+    <Build Include="dbo\StoredProc\Billings\spGetTodayCheckOuts.sql" />
+    <Build Include="dbo\StoredProc\Guests\spAddGuests.sql" />
     <Build Include="dbo\StoredProc\Guests\spDeleteGuest.sql" />
+    <Build Include="dbo\StoredProc\Guests\spRestoreGuest.sql" />
     <Build Include="dbo\StoredProc\Guests\spGetGuests.sql" />
     <Build Include="dbo\StoredProc\Guests\spSearchGuests.sql" />
     <Build Include="dbo\StoredProc\Guests\spUpdateGuest.sql" />
+    <Build Include="dbo\StoredProc\LogIns\spValidateUserCredentials.sql" />
+    <Build Include="dbo\StoredProc\Reports\spGetGuestReport.sql" />
+    <Build Include="dbo\StoredProc\Reports\spGetOccupancyReport.sql" />
+    <Build Include="dbo\StoredProc\Reports\spGetReservationReport.sql" />
+    <Build Include="dbo\StoredProc\Reports\spGetRevenueReport.sql" />
+    <Build Include="dbo\StoredProc\Reservation\spAddReservationAddOn.sql" />
+    <Build Include="dbo\StoredProc\Reservation\spCancelReservation.sql" />
+    <Build Include="dbo\StoredProc\Reservation\spCheckInGuest.sql" />
+    <Build Include="dbo\StoredProc\Reservation\spCreateBooking.sql" />
+    <Build Include="dbo\StoredProc\Reservation\spCreateWalkIn.sql" />
+    <Build Include="dbo\StoredProc\Reservation\spGetArrivingGuests.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spGetAllRooms.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spGetAvailableRoomsByTier.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spGetRoomGuestInfo.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spGetRoomStatusByDate.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spGetTierAvailability.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spGetWalkInRooms.sql" />
+    <Build Include="dbo\StoredProc\Rooms\spUpdateRoomStatus.sql" />
+    <Build Include="dbo\StoredProc\RoomType\spGetRoomTypes.sql" />
+    <Build Include="dbo\StoredProc\RoomType\spUpdateTierRates.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="DB.publish.xml" />
+    <None Include="dbo\PostScript\SeedUsers.sql">
+      <AnsiNulls>Off</AnsiNulls>
+    </None>
+    <None Include="dbo\PostScript\SeedRooms.sql" />
+    <None Include="dbo\PostScript\SeedMenu.sql" />
+    <None Include="dbo\PostScript\SeedGuests.sql" />
+    <None Include="dbo\PostScript\SeedAmenities.sql" />
+    <PostDeploy Include="dbo\PostScript\Script_1.PostDeployment.sql" />
   </ItemGroup>
 </Project>

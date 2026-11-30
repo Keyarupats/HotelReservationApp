@@ -1,4 +1,4 @@
-﻿CREATE TABLE tblUsers (
+CREATE TABLE tblUsers (
         UserId INT IDENTITY(1,1) PRIMARY KEY NOT NULL,
         UserCode AS ('USR-' + RIGHT('0000' + CAST(UserId AS VARCHAR(4)), 4)) PERSISTED NOT NULL,
         Username NVARCHAR(50) UNIQUE NOT NULL,

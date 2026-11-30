@@ -1,15 +1,17 @@
-﻿CREATE PROCEDURE spGetAllRooms
+CREATE PROCEDURE spGetAllRooms
     @TypeNameFilter NVARCHAR(30) = 'ALL'
 AS
 BEGIN
-    SELECT 
+    SET NOCOUNT ON;
+    SELECT
         r.RoomId,
         rt.RoomTypeId,
         rt.TypeName,
-        rt.RatePerAdult,
+        rt.Rate2Pax,
+        rt.Rate4Pax,
+        rt.Rate6Pax,
+        rt.OverstayRatePer30Min,
         r.BedCount,
-        r.MaxAdults,
-        r.MaxChildren,
         r.Status
     FROM tblRooms r
     INNER JOIN tblRoomTypes rt ON r.RoomTypeId = rt.RoomTypeId

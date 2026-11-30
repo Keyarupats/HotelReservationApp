@@ -1,4 +1,4 @@
-﻿IF NOT EXISTS (SELECT 1 FROM tblMenuItems)
+IF NOT EXISTS (SELECT 1 FROM tblMenuItems)
 BEGIN
     INSERT INTO tblMenuItems (ItemName, Category, UnitPrice, IsAvailable) VALUES
     ('Breakfast Set', 'Food', 250.00, 1),

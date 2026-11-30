@@ -1,4 +1,4 @@
-﻿CREATE TABLE tblReservationAddOns (
+CREATE TABLE tblReservationAddOns (
     AddOnId INT IDENTITY(1,1) PRIMARY KEY NOT NULL,
     ReservationId INT FOREIGN KEY REFERENCES tblReservations(ReservationId) NOT NULL,
     MenuItemId INT FOREIGN KEY REFERENCES tblMenuItems(MenuItemId) NOT NULL,
