@@ -1,221 +1,264 @@
-﻿using System;
+﻿using HotelReservation.BusinessLogic.Controller;
+using Model;
+using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
-using System.IO;
-using System.Text;
+using System.Linq;
 using System.Windows.Forms;
-using HotelReservation.BusinessLogic.Controller;
-using Model;
+using UI.Helpers;
 
 namespace UI.Controls
 {
     public partial class ReportsUserControl : UserControl
     {
         private readonly ReportController reportController;
-        private DateTime activeStartDate;
-        private DateTime activeEndDate;
+        private readonly GuestController guestController;
+        private string activeReport = "Revenue";
+        private bool isInitializing = true;
 
         public ReportsUserControl()
         {
             InitializeComponent();
             reportController = new ReportController();
-            StyleGrid(dgvRevenueByType);
+            guestController = new GuestController();
+            ModernUiHelper.StyleDataGridView(dgvReport);
         }
 
         private void ReportsUserControl_Load(object sender, EventArgs e)
         {
-            if (DesignMode)
+            isInitializing = true;
+
+            cmbMonth.Items.Clear();
+            for (int m = 1; m <= 12; m++)
             {
+                cmbMonth.Items.Add(new DateTime(2000, m, 1).ToString("MMMM"));
+            }
+            cmbMonth.SelectedIndex = DateTime.Today.Month - 1;
+
+            cbThisYear.Checked = true;
+            cmbMonth.Enabled = false;
+            rbAllTier.Checked = true;
+
+            isInitializing = false;
+
+            if (!string.Equals(UserSession.CurrentRole?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                lblTotalRevenueVal.Text = "₱0.00";
+                lblDistinctGuestsVal.Text = "0";
+                lblGuestStatusBreakdown.Text = "Reports are available to Administrators only.";
                 return;
             }
 
-            if (UserSession.CurrentRole != "Admin")
-            {
-                SetFilterControlsEnabled(false);
-                lblErrorMessage.Text = "Reports are available to the Admin only.";
-                return;
-            }
-
-            SelectThisMonth();
+            LoadGuestSummaryStrip();
+            SwitchReport("Revenue");
         }
 
-        private void SetFilterControlsEnabled(bool enabled)
+        private void LoadGuestSummaryStrip()
         {
-            btnPresetMonth.Enabled = enabled;
-            btnPresetYear.Enabled = enabled;
-            btnExportCsv.Enabled = enabled;
-        }
-
-        private void HighlightActivePreset(Button activeButton)
-        {
-            Button[] presets = { btnPresetMonth, btnPresetYear };
-            foreach (Button btn in presets)
-            {
-                bool isActive = btn == activeButton;
-                btn.BackColor = isActive ? Color.FromArgb(0, 120, 215) : Color.FromArgb(241, 243, 245);
-                btn.ForeColor = isActive ? Color.White : Color.FromArgb(44, 62, 80);
-                btn.Font = new Font("Segoe UI Semibold", 10F, isActive ? FontStyle.Bold : FontStyle.Regular);
-                btn.FlatAppearance.BorderSize = isActive ? 0 : 1;
-            }
-        }
-
-        private void SelectThisMonth()
-        {
-            DateTime today = DateTime.Today;
-            activeStartDate = new DateTime(today.Year, today.Month, 1);
-            activeEndDate = today;
-            HighlightActivePreset(btnPresetMonth);
-            LoadReport();
-        }
-
-        private void btnPresetMonth_Click(object sender, EventArgs e)
-        {
-            SelectThisMonth();
-        }
-
-        private void btnPresetYear_Click(object sender, EventArgs e)
-        {
-            DateTime today = DateTime.Today;
-            activeStartDate = new DateTime(today.Year, 1, 1);
-            activeEndDate = today;
-            HighlightActivePreset(btnPresetYear);
-            LoadReport();
-        }
-
-        private void LoadReport()
-        {
-            lblErrorMessage.Text = "";
-
             try
             {
-                ReportSummaryModel summary = reportController.GetReportSummary(activeStartDate, activeEndDate);
+                List<GuestModel> allGuests = guestController.GetGuests(includeInactive: true, statusFilter: "ALL");
+                int distinctCount = allGuests.Select(g => g.GuestId).Distinct().Count();
+                int activeCount = allGuests.Count(g => string.Equals(g.GuestStatus, "Active", StringComparison.OrdinalIgnoreCase));
+                int offlineCount = allGuests.Count(g => string.Equals(g.GuestStatus, "Offline", StringComparison.OrdinalIgnoreCase));
+                int bookedCount = allGuests.Count(g => string.Equals(g.GuestStatus, "Booked", StringComparison.OrdinalIgnoreCase));
+                int checkedInCount = allGuests.Count(g => string.Equals(g.GuestStatus, "Checked-In", StringComparison.OrdinalIgnoreCase));
 
-                DataTable table = new DataTable();
-                table.Columns.Add("Room Type", typeof(string));
-                table.Columns.Add("Stays Completed", typeof(int));
-                table.Columns.Add("Total Generated Revenue", typeof(decimal));
+                lblDistinctGuestsVal.Text = distinctCount.ToString();
+                lblGuestStatusBreakdown.Text = $"Active: {activeCount}   •   Booked: {bookedCount}   •   Checked-In: {checkedInCount}   •   Offline: {offlineCount}";
+            }
+            catch
+            {
+                lblDistinctGuestsVal.Text = "0";
+                lblGuestStatusBreakdown.Text = "Unable to load guest breakdown.";
+            }
+        }
 
-                foreach (var item in summary.BreakdownByRoomType)
+        private string GetSelectedTier()
+        {
+            if (rbEconomy.Checked) return "Economy";
+            if (rbDeluxe.Checked) return "Deluxe";
+            if (rbSuite.Checked) return "Suite";
+            return "ALL";
+        }
+
+        private int? GetSelectedMonth()
+        {
+            if (cbThisYear.Checked) return null;
+            return cmbMonth.SelectedIndex + 1;
+        }
+
+        private void cbThisYear_CheckedChanged(object sender, EventArgs e)
+        {
+            cmbMonth.Enabled = !cbThisYear.Checked;
+            if (!isInitializing)
+            {
+                LoadActiveReport();
+            }
+        }
+
+        private void cmbMonth_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (!isInitializing && !cbThisYear.Checked)
+            {
+                LoadActiveReport();
+            }
+        }
+
+        private void TierFilter_CheckedChanged(object sender, EventArgs e)
+        {
+            if (isInitializing) return;
+            if (sender is RadioButton rb && !rb.Checked) return;
+            LoadActiveReport();
+        }
+
+        private void btnRevenueReport_Click(object sender, EventArgs e) => SwitchReport("Revenue");
+        private void btnOccupancyReport_Click(object sender, EventArgs e) => SwitchReport("Occupancy");
+        private void btnGuestReport_Click(object sender, EventArgs e) => SwitchReport("Guest");
+        private void btnReservationReport_Click(object sender, EventArgs e) => SwitchReport("Reservation");
+
+        private void SwitchReport(string reportName)
+        {
+            activeReport = reportName;
+
+            Color activeColor = Color.FromArgb(0, 120, 215);
+            Color idleColor = Color.FromArgb(100, 116, 139);
+
+            btnRevenueReport.BackColor = reportName == "Revenue" ? activeColor : idleColor;
+            btnOccupancyReport.BackColor = reportName == "Occupancy" ? activeColor : idleColor;
+            btnGuestReport.BackColor = reportName == "Guest" ? activeColor : idleColor;
+            btnReservationReport.BackColor = reportName == "Reservation" ? activeColor : idleColor;
+
+            bool tierApplies = reportName != "Guest";
+            pnlTierRadios.Enabled = tierApplies;
+
+            LoadGuestSummaryStrip();
+            LoadActiveReport();
+        }
+
+        private void LoadActiveReport()
+        {
+            try
+            {
+                int year = DateTime.Today.Year;
+                int? month = GetSelectedMonth();
+                string tier = GetSelectedTier();
+
+                RevenueReportSummary revSummary = reportController.GetRevenueReport(year, month, tier);
+                lblTotalRevenueVal.Text = $"₱{revSummary.TotalRevenue:#,##0.00}";
+
+                DataTable dt = new DataTable();
+
+                if (activeReport == "Revenue")
                 {
-                    table.Rows.Add(item.RoomType, item.StaysCompleted, item.TotalGeneratedRevenue);
+                    lblReportTitle.Text = "Revenue Report";
+                    dt.Columns.Add("Guest Name");
+                    dt.Columns.Add("Room(s)");
+                    dt.Columns.Add("Tier(s)");
+                    dt.Columns.Add("Check-In");
+                    dt.Columns.Add("Check-Out");
+                    dt.Columns.Add("Revenue");
+
+                    foreach (RevenueReportRow r in revSummary.Rows)
+                    {
+                        dt.Rows.Add(
+                            r.GuestName,
+                            r.Rooms,
+                            r.Tiers,
+                            r.CheckInDate.ToString("MM/dd/yyyy"),
+                            r.CheckOutDate.ToString("MM/dd/yyyy"),
+                            $"₱{r.Revenue:#,##0.00}");
+                    }
+                }
+                else if (activeReport == "Occupancy")
+                {
+                    lblReportTitle.Text = "Occupancy Report";
+                    List<OccupancyReportRow> rows = reportController.GetOccupancyReport(year, month, tier);
+
+                    dt.Columns.Add("Room #");
+                    dt.Columns.Add("Tier");
+                    dt.Columns.Add("Bed Setup");
+                    dt.Columns.Add("Occupied Nights");
+                    dt.Columns.Add("Available Nights");
+                    dt.Columns.Add("Occupancy Rate");
+
+                    foreach (OccupancyReportRow r in rows)
+                    {
+                        dt.Rows.Add(
+                            r.RoomId,
+                            r.TypeName,
+                            $"{r.BedCount} Queen Bed{(r.BedCount > 1 ? "s" : "")}",
+                            r.OccupiedNights,
+                            r.AvailableNights,
+                            $"{r.OccupancyRate:0.00}%");
+                    }
+                }
+                else if (activeReport == "Guest")
+                {
+                    lblReportTitle.Text = "Guest Report";
+                    List<GuestReportRow> rows = reportController.GetGuestReport(year, month, "ALL");
+
+                    dt.Columns.Add("Guest Name");
+                    dt.Columns.Add("Contact No.");
+                    dt.Columns.Add("ID Type");
+                    dt.Columns.Add("ID Number");
+                    dt.Columns.Add("Bookings");
+                    dt.Columns.Add("Rooms Booked");
+                    dt.Columns.Add("Total Billed");
+                    dt.Columns.Add("Last Stay");
+
+                    foreach (GuestReportRow r in rows)
+                    {
+                        dt.Rows.Add(
+                            r.GuestName,
+                            r.ContactNo,
+                            r.IDType,
+                            r.IDNum,
+                            r.TotalBookings,
+                            r.TotalRoomsBooked,
+                            $"₱{r.TotalBilled:#,##0.00}",
+                            r.LastStay == default ? "-" : r.LastStay.ToString("MM/dd/yyyy"));
+                    }
+                }
+                else
+                {
+                    lblReportTitle.Text = "Reservation Report";
+                    List<ReservationReportRow> rows = reportController.GetReservationReport(year, month, tier);
+
+                    dt.Columns.Add("Guest Name");
+                    dt.Columns.Add("Room(s)");
+                    dt.Columns.Add("Tier(s)");
+                    dt.Columns.Add("Booked Date");
+                    dt.Columns.Add("Check-In");
+                    dt.Columns.Add("Check-Out");
+                    dt.Columns.Add("Nights");
+                    dt.Columns.Add("Status");
+                    dt.Columns.Add("Gross Total");
+                    dt.Columns.Add("Down Payment");
+
+                    foreach (ReservationReportRow r in rows)
+                    {
+                        dt.Rows.Add(
+                            r.GuestName,
+                            r.Rooms,
+                            r.Tiers,
+                            r.BookedDate.ToString("MM/dd/yyyy"),
+                            r.CheckInDate.ToString("MM/dd/yyyy"),
+                            r.CheckOutDate.ToString("MM/dd/yyyy"),
+                            r.Nights,
+                            r.Status,
+                            $"₱{r.GrossTotal:#,##0.00}",
+                            $"₱{r.DownPayment:#,##0.00}");
+                    }
                 }
 
-                table.Rows.Add("TOTAL", summary.CompletedStays, summary.TotalRevenue);
-
-                dgvRevenueByType.DataSource = table;
-
-                lblRevenueValue.Text = "₱" + summary.TotalRevenue.ToString("N2");
-                lblStaysValue.Text = summary.CompletedStays.ToString();
-                lblOccupancyValue.Text = summary.OccupancyRate.ToString("0.##") + "%";
-
-                lblFootnote.Text = $"Showing {activeStartDate:MMM dd, yyyy} to {activeEndDate:MMM dd, yyyy}";
+                dgvReport.DataSource = dt;
             }
             catch (Exception ex)
             {
-                lblErrorMessage.Text = "Failed to load report: " + ex.Message;
+                MessageBox.Show("Error loading report: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        }
-
-        private void dgvRevenueByType_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
-        {
-            if (dgvRevenueByType.Columns.Contains("Total Generated Revenue"))
-            {
-                dgvRevenueByType.Columns["Total Generated Revenue"].DefaultCellStyle.Format = "₱#,##0.00";
-                dgvRevenueByType.Columns["Total Generated Revenue"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            }
-
-            foreach (DataGridViewColumn col in dgvRevenueByType.Columns)
-            {
-                col.SortMode = DataGridViewColumnSortMode.NotSortable;
-            }
-
-            foreach (DataGridViewRow row in dgvRevenueByType.Rows)
-            {
-                if (row.Cells["Room Type"].Value?.ToString() == "TOTAL")
-                {
-                    row.DefaultCellStyle.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
-                    row.DefaultCellStyle.BackColor = Color.FromArgb(234, 247, 240);
-                    row.DefaultCellStyle.SelectionBackColor = Color.FromArgb(212, 239, 223);
-                    row.DefaultCellStyle.SelectionForeColor = Color.FromArgb(30, 130, 76);
-                }
-            }
-        }
-
-        private void btnExportCsv_Click(object sender, EventArgs e)
-        {
-            if (dgvRevenueByType.Rows.Count == 0)
-            {
-                lblErrorMessage.Text = "No report data available to export.";
-                return;
-            }
-
-            using (SaveFileDialog sfd = new SaveFileDialog())
-            {
-                sfd.Filter = "CSV Files (*.csv)|*.csv";
-                sfd.FileName = $"HotelReport_{activeStartDate:yyyyMMdd}_to_{activeEndDate:yyyyMMdd}.csv";
-
-                if (sfd.ShowDialog() != DialogResult.OK)
-                {
-                    return;
-                }
-
-                try
-                {
-                    StringBuilder sb = new StringBuilder();
-                    sb.AppendLine($"Hotel Revenue & Occupancy Report ({activeStartDate:MMM dd, yyyy} - {activeEndDate:MMM dd, yyyy})");
-                    sb.AppendLine($"Total Revenue,{lblRevenueValue.Text.Replace(",", "")}");
-                    sb.AppendLine($"Completed Stays,{lblStaysValue.Text}");
-                    sb.AppendLine($"Occupancy Rate,{lblOccupancyValue.Text}");
-                    sb.AppendLine();
-
-                    string[] headers = new string[dgvRevenueByType.Columns.Count];
-                    for (int i = 0; i < dgvRevenueByType.Columns.Count; i++)
-                    {
-                        headers[i] = EscapeCsv(dgvRevenueByType.Columns[i].HeaderText);
-                    }
-                    sb.AppendLine(string.Join(",", headers));
-
-                    foreach (DataGridViewRow row in dgvRevenueByType.Rows)
-                    {
-                        string[] cells = new string[dgvRevenueByType.Columns.Count];
-                        for (int i = 0; i < dgvRevenueByType.Columns.Count; i++)
-                        {
-                            cells[i] = EscapeCsv(row.Cells[i].Value?.ToString() ?? "");
-                        }
-                        sb.AppendLine(string.Join(",", cells));
-                    }
-
-                    File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
-                    MessageBox.Show("Report exported successfully.", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                catch (Exception ex)
-                {
-                    lblErrorMessage.Text = "Export failed: " + ex.Message;
-                }
-            }
-        }
-
-        private static string EscapeCsv(string value)
-        {
-            if (value.Contains(",") || value.Contains("\"") || value.Contains("\n"))
-            {
-                return "\"" + value.Replace("\"", "\"\"") + "\"";
-            }
-            return value;
-        }
-
-        private static void StyleGrid(DataGridView grid)
-        {
-            grid.EnableHeadersVisualStyles = false;
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(44, 62, 80);
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
-            grid.ColumnHeadersHeight = 42;
-            grid.DefaultCellStyle.Font = new Font("Segoe UI", 11F);
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
-            grid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(44, 62, 80);
-            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-            grid.RowTemplate.Height = 44;
         }
     }
 }

@@ -31,16 +31,17 @@ namespace UI
         public void SetRoomData(RoomModel room)
         {
             CurrentRoom = room;
+            int paxCap = Math.Clamp(room.BedCount * 2, 2, 6);
 
             lblRoomNumber.Text = room.RoomId.ToString();
             lblRoomTier.Text = room.TypeName;
-            lblRoomRate.Text = "₱" + room.RatePerAdult.ToString("N2");
+            lblRoomRate.Text = $"₱{room.GetRateForPax(paxCap):#,##0.00}";
             lblStatus.Text = room.Status;
 
-            lblBeds.Text = room.BedCount.ToString();
-            lblAbove10.Text = room.MaxAdults.ToString();
-            lblBelow10.Text = room.MaxChildren.ToString();
-            lblTotalCapacity.Text = (room.MaxAdults + room.MaxChildren).ToString();
+            lblBeds.Text = $"{room.BedCount} Queen";
+            lblAbove10.Text = paxCap.ToString();
+            lblBelow10.Text = "≤4 Free";
+            lblTotalCapacity.Text = $"{paxCap} Pax";
 
             LoadRoomImage(room.TypeName, room.BedCount);
 

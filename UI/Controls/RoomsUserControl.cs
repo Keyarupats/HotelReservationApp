@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using HotelReservation.BusinessLogic.Controller;
 using Model;
+using UI.Dialogs.Rooms;
 
 namespace UI
 {
@@ -25,8 +26,9 @@ namespace UI
             cmbRoomType.Items.Add("Suite");
             cmbRoomType.SelectedIndex = 0;
 
-            lblViewDate.Text = "Until:";
-            dtpViewDate.MinDate = DateTime.Today;
+            lblViewDate.Text = "Date:";
+            dtpViewDate.Format = DateTimePickerFormat.Custom;
+            dtpViewDate.CustomFormat = "MMM dd, yyyy";
             dtpViewDate.Value = DateTime.Today;
 
             ResetStatusIndicators();
@@ -35,7 +37,6 @@ namespace UI
 
         private void RoomsUserControl_Load(object sender, EventArgs e)
         {
-            dtpViewDate.MinDate = DateTime.Today;
             if (flpRooms != null && flpRooms.Controls.Count == 0)
             {
                 LoadRooms();
@@ -72,7 +73,8 @@ namespace UI
             SetLabelClickable(lblCleaning, true);
             SetLabelClickable(lblMaintenance, true);
 
-            btnEditRates.Visible = false;
+            bool isAdmin = string.Equals(UserSession.CurrentRole?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase);
+            btnEditRates.Visible = isAdmin;
         }
 
         private void SetLabelClickable(Label lbl, bool clickable)
@@ -162,13 +164,13 @@ namespace UI
                 tierFilter = cmbRoomType.SelectedItem.ToString().Trim();
             }
 
-            DateTime endDate = dtpViewDate != null ? dtpViewDate.Value.Date : DateTime.Today;
-            List<RoomModel> allRooms = roomController.GetRoomsByDateRange(endDate);
+            DateTime viewDate = dtpViewDate != null ? dtpViewDate.Value.Date : DateTime.Today;
+            List<RoomModel> allRooms = roomController.GetRoomStatusByDate(viewDate, tierFilter, activeStatusFilter);
 
             if (allRooms == null || allRooms.Count == 0)
             {
                 Label lblEmpty = new Label();
-                lblEmpty.Text = "No rooms found in database. Check if tblRooms has data!";
+                lblEmpty.Text = "No rooms match the selected date and filters.";
                 lblEmpty.AutoSize = true;
                 lblEmpty.Font = new Font("Segoe UI", 14F);
                 flpRooms.Controls.Add(lblEmpty);
@@ -180,18 +182,10 @@ namespace UI
             for (int i = 0; i < allRooms.Count; i++)
             {
                 RoomModel room = allRooms[i];
-                bool matchesTier = tierFilter == "ALL" ||
-                                   string.Equals(room.TypeName.Trim(), tierFilter, StringComparison.OrdinalIgnoreCase);
-                bool matchesStatus = activeStatusFilter == "All" ||
-                                     string.Equals(room.Status.Trim(), activeStatusFilter, StringComparison.OrdinalIgnoreCase);
-
-                if (matchesTier && matchesStatus)
-                {
-                    RoomCardControl card = new RoomCardControl();
-                    card.SetRoomData(room);
-                    card.RoomCardClicked += new EventHandler(OnRoomCard_Clicked);
-                    flpRooms.Controls.Add(card);
-                }
+                RoomCardControl card = new RoomCardControl();
+                card.SetRoomData(room);
+                card.RoomCardClicked += new EventHandler(OnRoomCard_Clicked);
+                flpRooms.Controls.Add(card);
             }
 
             flpRooms.ResumeLayout();
@@ -218,164 +212,73 @@ namespace UI
 
         private void ShowRoomActionDialog(RoomModel room)
         {
-            string message = "Selected: Room " + room.RoomId.ToString() + " (" + room.TypeName + ")\n" +
-                             "Current Status: " + room.Status + "\n" +
-                             "Rate: ₱" + room.RatePerAdult.ToString("N2") + " / adult\n\n";
+            if (room == null) return;
 
-            if (room.Status == "Cleaning")
+            DateTime viewDate = dtpViewDate != null ? dtpViewDate.Value.Date : DateTime.Today;
+
+            if (string.Equals(room.Status, "Reserved", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(room.Status, "Occupied", StringComparison.OrdinalIgnoreCase))
             {
-                DialogResult result = MessageBox.Show(message + "Do you want to mark this room as AVAILABLE?",
-                                                      "Housekeeping Action",
-                                                      MessageBoxButtons.YesNo,
-                                                      MessageBoxIcon.Question);
-
-                if (result == DialogResult.Yes)
+                RoomGuestInfoModel? info = roomController.GetRoomGuestInfo(room.RoomId, viewDate);
+                if (info == null)
                 {
-                    roomController.ChangeRoomStatus(room.RoomId, "Available");
-                    MessageBox.Show("Room " + room.RoomId.ToString() + " is now Clean and Available!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show($"No active guest details found for Room {room.RoomId} on {viewDate:MM/dd/yyyy}.",
+                        "Room Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                using (RoomGuestInfoDialog dlg = new RoomGuestInfoDialog(info, viewDate))
+                {
+                    dlg.ShowDialog(this);
+                }
+                return;
+            }
+
+            if (!string.Equals(UserSession.CurrentRole?.Trim(), "Front Desk Staff", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("Only Front Desk Staff can toggle Available, Cleaning, or Maintenance statuses.",
+                    "Front Desk Action Only", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string prompt = room.Status switch
+            {
+                "Cleaning" => $"Mark Room {room.RoomId} ({room.TypeName}) as AVAILABLE?",
+                "Maintenance" => $"Restore Room {room.RoomId} ({room.TypeName}) to AVAILABLE?",
+                "Available" => $"Set Room {room.RoomId} ({room.TypeName}) to MAINTENANCE?",
+                _ => string.Empty
+            };
+
+            if (string.IsNullOrEmpty(prompt)) return;
+
+            if (MessageBox.Show(prompt, "Room Status Update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            {
+                if (roomController.ToggleOperationalStatus(room.RoomId, room.Status, out _, out string message))
+                {
+                    MessageBox.Show(message, "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadRooms();
                 }
-            }
-            else if (room.Status == "Maintenance")
-            {
-                DialogResult result = MessageBox.Show(message + "Restore Room " + room.RoomId.ToString() + " to AVAILABLE?",
-                                                      "Maintenance Complete",
-                                                      MessageBoxButtons.YesNo,
-                                                      MessageBoxIcon.Question);
-
-                if (result == DialogResult.Yes)
+                else
                 {
-                    roomController.ChangeRoomStatus(room.RoomId, "Available");
-                    LoadRooms();
-                }
-            }
-            else if (room.Status == "Available")
-            {
-                DialogResult result = MessageBox.Show(message + "Do you need to set Room " + room.RoomId.ToString() + " to MAINTENANCE for repairs?",
-                                                      "Set Maintenance",
-                                                      MessageBoxButtons.YesNo,
-                                                      MessageBoxIcon.Question);
-
-                if (result == DialogResult.Yes)
-                {
-                    roomController.ChangeRoomStatus(room.RoomId, "Maintenance");
-                    LoadRooms();
+                    MessageBox.Show(message, "Action Blocked", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
 
         private void btnEditRates_Click(object sender, EventArgs e)
         {
-            if (UserSession.CurrentRole != "Admin")
+            if (!string.Equals(UserSession.CurrentRole?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase))
             {
                 MessageBox.Show("Only Administrators can update room rates.", "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            using (Form dialog = new Form())
+            using (EditRoomRateTierDialog dlg = new EditRoomRateTierDialog())
             {
-                dialog.Text = "Admin - Update Room Tier Rate";
-                dialog.Size = new Size(420, 260);
-                dialog.StartPosition = FormStartPosition.CenterParent;
-                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
-                dialog.MaximizeBox = false;
-                dialog.MinimizeBox = false;
-                dialog.BackColor = Color.White;
-
-                Label lblTier = new Label
+                if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
-                    Text = "Select Tier:",
-                    Location = new Point(30, 25),
-                    AutoSize = true,
-                    Font = new Font("Segoe UI", 10F, FontStyle.Bold)
-                };
-
-                ComboBox cmbTierSelect = new ComboBox
-                {
-                    DropDownStyle = ComboBoxStyle.DropDownList,
-                    Location = new Point(30, 50),
-                    Size = new Size(340, 28),
-                    Font = new Font("Segoe UI", 10F)
-                };
-                cmbTierSelect.Items.AddRange(new object[] { "Economy", "Deluxe", "Suite" });
-
-                Label lblRate = new Label
-                {
-                    Text = "Rate per Adult (₱):",
-                    Location = new Point(30, 95),
-                    AutoSize = true,
-                    Font = new Font("Segoe UI", 10F, FontStyle.Bold)
-                };
-
-                TextBox txtRate = new TextBox
-                {
-                    Location = new Point(30, 120),
-                    Size = new Size(340, 28),
-                    Font = new Font("Segoe UI", 11F)
-                };
-
-                cmbTierSelect.SelectedIndexChanged += (s, ev) =>
-                {
-                    string selectedTier = cmbTierSelect.SelectedItem.ToString();
-                    decimal currentRate = roomController.GetTierRate(selectedTier);
-                    txtRate.Text = currentRate.ToString("0.00");
-                };
-                cmbTierSelect.SelectedIndex = 0;
-
-                Button btnSave = new Button
-                {
-                    Text = "Update Rate",
-                    Location = new Point(230, 165),
-                    Size = new Size(140, 36),
-                    BackColor = Color.FromArgb(2, 132, 199),
-                    ForeColor = Color.White,
-                    FlatStyle = FlatStyle.Flat,
-                    Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                    Cursor = Cursors.Hand
-                };
-                btnSave.FlatAppearance.BorderSize = 0;
-
-                btnSave.Click += (s, ev) =>
-                {
-                    if (!decimal.TryParse(txtRate.Text.Trim(), out decimal newRate) || newRate <= 0)
-                    {
-                        MessageBox.Show("Please enter a valid rate greater than 0.", "Invalid Rate", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        txtRate.Focus();
-                        return;
-                    }
-
-                    string tier = cmbTierSelect.SelectedItem.ToString();
-
-                    List<RoomModel> currentRooms = roomController.GetRooms(tier);
-                    bool hasAvailableRoom = currentRooms.Exists(r =>
-                        string.Equals(r.TypeName.Trim(), tier, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(r.Status.Trim(), "Available", StringComparison.OrdinalIgnoreCase));
-
-                    if (!hasAvailableRoom)
-                    {
-                        MessageBox.Show($"Cannot update {tier} rate: there are currently no Available rooms in this tier.",
-                                        "No Available Rooms", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    if (roomController.UpdateTierRate(tier, newRate))
-                    {
-                        MessageBox.Show($"Rate for {tier} tier successfully updated to ₱{newRate:N2}!",
-                                        "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        dialog.DialogResult = DialogResult.OK;
-                        dialog.Close();
-                        LoadRooms();
-                    }
-                    else
-                    {
-                        MessageBox.Show($"Rate update failed: no Available {tier} rooms were found at the time of update.",
-                                        "Update Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                };
-
-                dialog.AcceptButton = btnSave;
-                dialog.Controls.AddRange(new Control[] { lblTier, cmbTierSelect, lblRate, txtRate, btnSave });
-                dialog.ShowDialog(this);
+                    LoadRooms();
+                }
             }
         }
     }

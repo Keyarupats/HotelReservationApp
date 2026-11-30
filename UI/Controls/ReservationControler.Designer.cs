@@ -17,554 +17,418 @@
 
         private void InitializeComponent()
         {
-            pnlLeft = new Panel();
-            label3 = new Label();
-            label2 = new Label();
-            label1 = new Label();
-            rdoPM = new RadioButton();
-            rdoAM = new RadioButton();
-            nudMinute = new NumericUpDown();
-            lblTimeColon = new Label();
-            nudHour = new NumericUpDown();
-            lblCheckInTime = new Label();
-            btnEditMultiRoom = new Button();
-            btnSaveReservation = new Button();
-            lblTotalAmount = new Label();
-            lblTotalAmountHeader = new Label();
-            lblSecondRoomChoice = new Label();
-            lblFirstRoomChoice = new Label();
-            cmbAvailableRooms = new ComboBox();
-            lblRoom = new Label();
-            lblCheckOut = new Label();
-            lblCheckOutHeader = new Label();
+            pnlMainScroll = new Panel();
+            pnlRightSummary = new Panel();
+            pnlBookingFooter = new Panel();
+            btnBookNow = new Button();
+            lblRoomSubtotal = new Label();
+            lblSubtotalTitle = new Label();
+            lblStaySummary = new Label();
+            flpAmenities = new FlowLayoutPanel();
+            lblAmenitiesHeader = new Label();
+            tlpSelectedRooms = new TableLayoutPanel();
+            lblSelectedHeader = new Label();
+            pnlRoomsContainer = new Panel();
+            flpRooms = new FlowLayoutPanel();
+            lblRoomsHeader = new Label();
+            tlpTiers = new TableLayoutPanel();
+            pnlTopBar = new Panel();
+            cmbRoomsNeeded = new ComboBox();
+            lblRoomsNeededTitle = new Label();
+            cmbChildren = new ComboBox();
+            lblChildrenTitle = new Label();
+            cmbAdults = new ComboBox();
+            lblAdultsTitle = new Label();
+            lblNightsBadge = new Label();
+            dtpCheckOut = new DateTimePicker();
+            lblCheckOutTitle = new Label();
             dtpCheckIn = new DateTimePicker();
-            lblCheckIn = new Label();
-            nudNights = new NumericUpDown();
-            lblNights = new Label();
-            nudChildren = new NumericUpDown();
-            lblChildren = new Label();
-            nudAdults = new NumericUpDown();
-            lblAdults = new Label();
-            txtGuestSearch = new TextBox();
-            lblGuestSearch = new Label();
-            lblTitleLeft = new Label();
-            pnlRight = new Panel();
-            btnCancel = new Button();
-            btnConfirm = new Button();
-            dgvReservations = new DataGridView();
-            lblTitleRight = new Label();
-            pnlLeft.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)nudMinute).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)nudHour).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)nudNights).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)nudChildren).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)nudAdults).BeginInit();
-            pnlRight.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)dgvReservations).BeginInit();
+            lblCheckInTitle = new Label();
+            pnlMainScroll.SuspendLayout();
+            pnlRightSummary.SuspendLayout();
+            pnlBookingFooter.SuspendLayout();
+            pnlRoomsContainer.SuspendLayout();
+            pnlTopBar.SuspendLayout();
             SuspendLayout();
             // 
-            // pnlLeft
+            // pnlMainScroll
             // 
-            pnlLeft.BackColor = Color.White;
-            pnlLeft.BorderStyle = BorderStyle.FixedSingle;
-            pnlLeft.Controls.Add(label3);
-            pnlLeft.Controls.Add(label2);
-            pnlLeft.Controls.Add(label1);
-            pnlLeft.Controls.Add(rdoPM);
-            pnlLeft.Controls.Add(rdoAM);
-            pnlLeft.Controls.Add(nudMinute);
-            pnlLeft.Controls.Add(lblTimeColon);
-            pnlLeft.Controls.Add(nudHour);
-            pnlLeft.Controls.Add(lblCheckInTime);
-            pnlLeft.Controls.Add(btnEditMultiRoom);
-            pnlLeft.Controls.Add(btnSaveReservation);
-            pnlLeft.Controls.Add(lblTotalAmount);
-            pnlLeft.Controls.Add(lblTotalAmountHeader);
-            pnlLeft.Controls.Add(lblSecondRoomChoice);
-            pnlLeft.Controls.Add(lblFirstRoomChoice);
-            pnlLeft.Controls.Add(cmbAvailableRooms);
-            pnlLeft.Controls.Add(lblRoom);
-            pnlLeft.Controls.Add(lblCheckOut);
-            pnlLeft.Controls.Add(lblCheckOutHeader);
-            pnlLeft.Controls.Add(dtpCheckIn);
-            pnlLeft.Controls.Add(lblCheckIn);
-            pnlLeft.Controls.Add(nudNights);
-            pnlLeft.Controls.Add(lblNights);
-            pnlLeft.Controls.Add(nudChildren);
-            pnlLeft.Controls.Add(lblChildren);
-            pnlLeft.Controls.Add(nudAdults);
-            pnlLeft.Controls.Add(lblAdults);
-            pnlLeft.Controls.Add(txtGuestSearch);
-            pnlLeft.Controls.Add(lblGuestSearch);
-            pnlLeft.Controls.Add(lblTitleLeft);
-            pnlLeft.Location = new Point(24, 25);
-            pnlLeft.Name = "pnlLeft";
-            pnlLeft.Size = new Size(557, 831);
-            pnlLeft.TabIndex = 0;
+            pnlMainScroll.AutoScroll = true;
+            pnlMainScroll.BackColor = Color.Silver;
+            pnlMainScroll.Controls.Add(pnlRightSummary);
+            pnlMainScroll.Controls.Add(pnlRoomsContainer);
+            pnlMainScroll.Controls.Add(tlpTiers);
+            pnlMainScroll.Controls.Add(pnlTopBar);
+            pnlMainScroll.Dock = DockStyle.Fill;
+            pnlMainScroll.Location = new Point(0, 0);
+            pnlMainScroll.Name = "pnlMainScroll";
+            pnlMainScroll.Padding = new Padding(0, 0, 0, 24);
+            pnlMainScroll.Size = new Size(1920, 881);
+            pnlMainScroll.TabIndex = 0;
             // 
-            // label3
+            // pnlRightSummary
             // 
-            label3.AutoSize = true;
-            label3.Font = new Font("Segoe UI", 7.8F, FontStyle.Italic, GraphicsUnit.Point, 0);
-            label3.ForeColor = Color.DimGray;
-            label3.Location = new Point(300, 329);
-            label3.Name = "label3";
-            label3.Size = new Size(46, 17);
-            label3.TabIndex = 29;
-            label3.Text = "[MINS]";
+            pnlRightSummary.BackColor = Color.White;
+            pnlRightSummary.BorderStyle = BorderStyle.FixedSingle;
+            pnlRightSummary.Controls.Add(pnlBookingFooter);
+            pnlRightSummary.Controls.Add(flpAmenities);
+            pnlRightSummary.Controls.Add(lblAmenitiesHeader);
+            pnlRightSummary.Controls.Add(tlpSelectedRooms);
+            pnlRightSummary.Controls.Add(lblSelectedHeader);
+            pnlRightSummary.Location = new Point(1344, 112);
+            pnlRightSummary.Name = "pnlRightSummary";
+            pnlRightSummary.Size = new Size(536, 1224);
+            pnlRightSummary.TabIndex = 3;
             // 
-            // label2
+            // pnlBookingFooter
             // 
-            label2.AutoSize = true;
-            label2.Font = new Font("Segoe UI", 7.8F, FontStyle.Italic, GraphicsUnit.Point, 0);
-            label2.ForeColor = Color.DimGray;
-            label2.Location = new Point(222, 329);
-            label2.Name = "label2";
-            label2.Size = new Size(52, 17);
-            label2.TabIndex = 28;
-            label2.Text = "[HOUR]";
+            pnlBookingFooter.BackColor = Color.FromArgb(248, 250, 252);
+            pnlBookingFooter.BorderStyle = BorderStyle.FixedSingle;
+            pnlBookingFooter.Controls.Add(btnBookNow);
+            pnlBookingFooter.Controls.Add(lblRoomSubtotal);
+            pnlBookingFooter.Controls.Add(lblSubtotalTitle);
+            pnlBookingFooter.Controls.Add(lblStaySummary);
+            pnlBookingFooter.Location = new Point(12, 1044);
+            pnlBookingFooter.Name = "pnlBookingFooter";
+            pnlBookingFooter.Size = new Size(510, 162);
+            pnlBookingFooter.TabIndex = 4;
             // 
-            // label1
+            // btnBookNow
             // 
-            label1.AutoSize = true;
-            label1.Font = new Font("Segoe UI", 7.8F, FontStyle.Italic, GraphicsUnit.Point, 0);
-            label1.ForeColor = Color.DimGray;
-            label1.Location = new Point(29, 329);
-            label1.Name = "label1";
-            label1.Size = new Size(94, 17);
-            label1.TabIndex = 27;
-            label1.Text = "[MM-DD-YYYY]";
+            btnBookNow.BackColor = Color.FromArgb(148, 163, 184);
+            btnBookNow.Cursor = Cursors.Hand;
+            btnBookNow.Enabled = false;
+            btnBookNow.FlatAppearance.BorderSize = 0;
+            btnBookNow.FlatStyle = FlatStyle.Flat;
+            btnBookNow.Font = new Font("Segoe UI Semibold", 12F, FontStyle.Bold);
+            btnBookNow.ForeColor = Color.White;
+            btnBookNow.Location = new Point(14, 94);
+            btnBookNow.Name = "btnBookNow";
+            btnBookNow.Size = new Size(480, 52);
+            btnBookNow.TabIndex = 3;
+            btnBookNow.Text = "Book Selected Rooms →";
+            btnBookNow.UseMnemonic = false;
+            btnBookNow.UseVisualStyleBackColor = false;
+            btnBookNow.Click += btnBookNow_Click;
             // 
-            // rdoPM
+            // lblRoomSubtotal
             // 
-            rdoPM.AutoSize = true;
-            rdoPM.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            rdoPM.Location = new Point(432, 299);
-            rdoPM.Name = "rdoPM";
-            rdoPM.Size = new Size(57, 27);
-            rdoPM.TabIndex = 26;
-            rdoPM.Text = "PM";
-            rdoPM.UseVisualStyleBackColor = true;
-            rdoPM.CheckedChanged += CheckInDateTime_Changed;
+            lblRoomSubtotal.Font = new Font("Segoe UI Semibold", 16F, FontStyle.Bold);
+            lblRoomSubtotal.ForeColor = Color.FromArgb(40, 167, 69);
+            lblRoomSubtotal.Location = new Point(250, 41);
+            lblRoomSubtotal.Name = "lblRoomSubtotal";
+            lblRoomSubtotal.Size = new Size(246, 38);
+            lblRoomSubtotal.TabIndex = 2;
+            lblRoomSubtotal.Text = "₱0.00";
+            lblRoomSubtotal.TextAlign = ContentAlignment.MiddleRight;
             // 
-            // rdoAM
+            // lblSubtotalTitle
             // 
-            rdoAM.AutoSize = true;
-            rdoAM.Checked = true;
-            rdoAM.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            rdoAM.Location = new Point(368, 299);
-            rdoAM.Name = "rdoAM";
-            rdoAM.Size = new Size(59, 27);
-            rdoAM.TabIndex = 25;
-            rdoAM.TabStop = true;
-            rdoAM.Text = "AM";
-            rdoAM.UseVisualStyleBackColor = true;
-            rdoAM.CheckedChanged += CheckInDateTime_Changed;
+            lblSubtotalTitle.AutoSize = true;
+            lblSubtotalTitle.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
+            lblSubtotalTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblSubtotalTitle.Location = new Point(14, 48);
+            lblSubtotalTitle.Name = "lblSubtotalTitle";
+            lblSubtotalTitle.Size = new Size(230, 25);
+            lblSubtotalTitle.TabIndex = 1;
+            lblSubtotalTitle.Text = "Room Subtotal (Excl. VAT):";
             // 
-            // nudMinute
+            // lblStaySummary
             // 
-            nudMinute.Font = new Font("Segoe UI", 11F);
-            nudMinute.Location = new Point(300, 296);
-            nudMinute.Maximum = new decimal(new int[] { 59, 0, 0, 0 });
-            nudMinute.Name = "nudMinute";
-            nudMinute.Size = new Size(60, 32);
-            nudMinute.TabIndex = 24;
-            nudMinute.ValueChanged += CheckInDateTime_Changed;
+            lblStaySummary.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblStaySummary.ForeColor = Color.FromArgb(71, 85, 105);
+            lblStaySummary.Location = new Point(14, 12);
+            lblStaySummary.Name = "lblStaySummary";
+            lblStaySummary.Size = new Size(482, 24);
+            lblStaySummary.TabIndex = 0;
+            lblStaySummary.Text = "1 Night • 2 Adults, 0 Kids • 0/1 Room(s)";
             // 
-            // lblTimeColon
+            // flpAmenities
             // 
-            lblTimeColon.AutoSize = true;
-            lblTimeColon.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            lblTimeColon.Location = new Point(287, 297);
-            lblTimeColon.Name = "lblTimeColon";
-            lblTimeColon.Size = new Size(17, 28);
-            lblTimeColon.TabIndex = 23;
-            lblTimeColon.Text = ":";
+            flpAmenities.AutoScroll = true;
+            flpAmenities.Location = new Point(12, 344);
+            flpAmenities.Name = "flpAmenities";
+            flpAmenities.Padding = new Padding(6);
+            flpAmenities.Size = new Size(510, 686);
+            flpAmenities.TabIndex = 3;
             // 
-            // nudHour
+            // lblAmenitiesHeader
             // 
-            nudHour.Font = new Font("Segoe UI", 11F);
-            nudHour.Location = new Point(225, 296);
-            nudHour.Maximum = new decimal(new int[] { 12, 0, 0, 0 });
-            nudHour.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-            nudHour.Name = "nudHour";
-            nudHour.Size = new Size(60, 32);
-            nudHour.TabIndex = 22;
-            nudHour.Value = new decimal(new int[] { 2, 0, 0, 0 });
-            nudHour.ValueChanged += CheckInDateTime_Changed;
+            lblAmenitiesHeader.BackColor = Color.FromArgb(248, 250, 252);
+            lblAmenitiesHeader.Font = new Font("Segoe UI Semibold", 11.5F, FontStyle.Bold);
+            lblAmenitiesHeader.ForeColor = Color.FromArgb(15, 23, 42);
+            lblAmenitiesHeader.Location = new Point(0, 294);
+            lblAmenitiesHeader.Name = "lblAmenitiesHeader";
+            lblAmenitiesHeader.Padding = new Padding(16, 0, 0, 0);
+            lblAmenitiesHeader.Size = new Size(534, 42);
+            lblAmenitiesHeader.TabIndex = 2;
+            lblAmenitiesHeader.Text = "Included Amenities";
+            lblAmenitiesHeader.TextAlign = ContentAlignment.MiddleLeft;
             // 
-            // lblCheckInTime
+            // tlpSelectedRooms
             // 
-            lblCheckInTime.AutoSize = true;
-            lblCheckInTime.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblCheckInTime.Location = new Point(225, 270);
-            lblCheckInTime.Name = "lblCheckInTime";
-            lblCheckInTime.Size = new Size(137, 23);
-            lblCheckInTime.TabIndex = 21;
-            lblCheckInTime.Text = "Check-In Time *";
+            tlpSelectedRooms.ColumnCount = 2;
+            tlpSelectedRooms.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpSelectedRooms.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpSelectedRooms.Location = new Point(12, 56);
+            tlpSelectedRooms.Name = "tlpSelectedRooms";
+            tlpSelectedRooms.RowCount = 2;
+            tlpSelectedRooms.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            tlpSelectedRooms.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            tlpSelectedRooms.Size = new Size(510, 224);
+            tlpSelectedRooms.TabIndex = 1;
             // 
-            // btnEditMultiRoom
+            // lblSelectedHeader
             // 
-            btnEditMultiRoom.BackColor = Color.FromArgb(245, 158, 11);
-            btnEditMultiRoom.FlatStyle = FlatStyle.Flat;
-            btnEditMultiRoom.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btnEditMultiRoom.ForeColor = Color.White;
-            btnEditMultiRoom.Location = new Point(335, 451);
-            btnEditMultiRoom.Name = "btnEditMultiRoom";
-            btnEditMultiRoom.Size = new Size(154, 42);
-            btnEditMultiRoom.TabIndex = 20;
-            btnEditMultiRoom.Text = "✎ Edit Rooms";
-            btnEditMultiRoom.UseVisualStyleBackColor = false;
-            btnEditMultiRoom.Visible = false;
-            btnEditMultiRoom.Click += btnEditMultiRoom_Click;
+            lblSelectedHeader.BackColor = Color.FromArgb(248, 250, 252);
+            lblSelectedHeader.Font = new Font("Segoe UI Semibold", 12F, FontStyle.Bold);
+            lblSelectedHeader.ForeColor = Color.FromArgb(15, 23, 42);
+            lblSelectedHeader.Location = new Point(0, 0);
+            lblSelectedHeader.Name = "lblSelectedHeader";
+            lblSelectedHeader.Padding = new Padding(16, 0, 0, 0);
+            lblSelectedHeader.Size = new Size(534, 46);
+            lblSelectedHeader.TabIndex = 0;
+            lblSelectedHeader.Text = "Your Selected Rooms";
+            lblSelectedHeader.TextAlign = ContentAlignment.MiddleLeft;
             // 
-            // btnSaveReservation
+            // pnlRoomsContainer
             // 
-            btnSaveReservation.BackColor = Color.FromArgb(2, 132, 199);
-            btnSaveReservation.FlatStyle = FlatStyle.Flat;
-            btnSaveReservation.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            btnSaveReservation.ForeColor = Color.White;
-            btnSaveReservation.Location = new Point(36, 694);
-            btnSaveReservation.Name = "btnSaveReservation";
-            btnSaveReservation.Size = new Size(453, 60);
-            btnSaveReservation.TabIndex = 17;
-            btnSaveReservation.Text = "💾 Save Pending Reservation";
-            btnSaveReservation.UseVisualStyleBackColor = false;
-            btnSaveReservation.Click += btnSaveReservation_Click;
+            pnlRoomsContainer.BackColor = Color.White;
+            pnlRoomsContainer.BorderStyle = BorderStyle.FixedSingle;
+            pnlRoomsContainer.Controls.Add(flpRooms);
+            pnlRoomsContainer.Controls.Add(lblRoomsHeader);
+            pnlRoomsContainer.Location = new Point(20, 616);
+            pnlRoomsContainer.Name = "pnlRoomsContainer";
+            pnlRoomsContainer.Size = new Size(1304, 720);
+            pnlRoomsContainer.TabIndex = 2;
             // 
-            // lblTotalAmount
+            // flpRooms
             // 
-            lblTotalAmount.AutoSize = true;
-            lblTotalAmount.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
-            lblTotalAmount.ForeColor = Color.Green;
-            lblTotalAmount.Location = new Point(44, 623);
-            lblTotalAmount.Name = "lblTotalAmount";
-            lblTotalAmount.Size = new Size(89, 37);
-            lblTotalAmount.TabIndex = 16;
-            lblTotalAmount.Text = "₱0.00";
+            flpRooms.AutoScroll = true;
+            flpRooms.Dock = DockStyle.Fill;
+            flpRooms.Location = new Point(0, 52);
+            flpRooms.Name = "flpRooms";
+            flpRooms.Padding = new Padding(22);
+            flpRooms.Size = new Size(1302, 666);
+            flpRooms.TabIndex = 1;
             // 
-            // lblTotalAmountHeader
+            // lblRoomsHeader
             // 
-            lblTotalAmountHeader.AutoSize = true;
-            lblTotalAmountHeader.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            lblTotalAmountHeader.Location = new Point(46, 593);
-            lblTotalAmountHeader.Name = "lblTotalAmountHeader";
-            lblTotalAmountHeader.Size = new Size(146, 28);
-            lblTotalAmountHeader.TabIndex = 15;
-            lblTotalAmountHeader.Text = "Total Amount:";
+            lblRoomsHeader.BackColor = Color.FromArgb(248, 250, 252);
+            lblRoomsHeader.Dock = DockStyle.Top;
+            lblRoomsHeader.Font = new Font("Segoe UI Semibold", 13F, FontStyle.Bold);
+            lblRoomsHeader.ForeColor = Color.FromArgb(15, 23, 42);
+            lblRoomsHeader.Location = new Point(0, 0);
+            lblRoomsHeader.Name = "lblRoomsHeader";
+            lblRoomsHeader.Padding = new Padding(18, 0, 0, 0);
+            lblRoomsHeader.Size = new Size(1302, 52);
+            lblRoomsHeader.TabIndex = 0;
+            lblRoomsHeader.Text = "Available Rooms";
+            lblRoomsHeader.TextAlign = ContentAlignment.MiddleLeft;
             // 
-            // lblSecondRoomChoice
+            // tlpTiers
             // 
-            lblSecondRoomChoice.AutoSize = true;
-            lblSecondRoomChoice.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
-            lblSecondRoomChoice.ForeColor = Color.FromArgb(2, 132, 199);
-            lblSecondRoomChoice.Location = new Point(36, 524);
-            lblSecondRoomChoice.Name = "lblSecondRoomChoice";
-            lblSecondRoomChoice.Size = new Size(155, 25);
-            lblSecondRoomChoice.TabIndex = 19;
-            lblSecondRoomChoice.Text = "2nd Room: None";
-            lblSecondRoomChoice.Visible = false;
+            tlpTiers.ColumnCount = 3;
+            tlpTiers.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
+            tlpTiers.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
+            tlpTiers.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
+            tlpTiers.Location = new Point(12, 104);
+            tlpTiers.Name = "tlpTiers";
+            tlpTiers.RowCount = 1;
+            tlpTiers.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpTiers.Size = new Size(1320, 500);
+            tlpTiers.TabIndex = 1;
             // 
-            // lblFirstRoomChoice
+            // pnlTopBar
             // 
-            lblFirstRoomChoice.AutoSize = true;
-            lblFirstRoomChoice.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
-            lblFirstRoomChoice.ForeColor = Color.FromArgb(2, 132, 199);
-            lblFirstRoomChoice.Location = new Point(36, 499);
-            lblFirstRoomChoice.Name = "lblFirstRoomChoice";
-            lblFirstRoomChoice.Size = new Size(148, 25);
-            lblFirstRoomChoice.TabIndex = 18;
-            lblFirstRoomChoice.Text = "1st Room: None";
-            lblFirstRoomChoice.Visible = false;
+            pnlTopBar.BackColor = Color.White;
+            pnlTopBar.BorderStyle = BorderStyle.FixedSingle;
+            pnlTopBar.Controls.Add(cmbRoomsNeeded);
+            pnlTopBar.Controls.Add(lblRoomsNeededTitle);
+            pnlTopBar.Controls.Add(cmbChildren);
+            pnlTopBar.Controls.Add(lblChildrenTitle);
+            pnlTopBar.Controls.Add(cmbAdults);
+            pnlTopBar.Controls.Add(lblAdultsTitle);
+            pnlTopBar.Controls.Add(lblNightsBadge);
+            pnlTopBar.Controls.Add(dtpCheckOut);
+            pnlTopBar.Controls.Add(lblCheckOutTitle);
+            pnlTopBar.Controls.Add(dtpCheckIn);
+            pnlTopBar.Controls.Add(lblCheckInTitle);
+            pnlTopBar.Location = new Point(20, 14);
+            pnlTopBar.Name = "pnlTopBar";
+            pnlTopBar.Size = new Size(1860, 80);
+            pnlTopBar.TabIndex = 0;
             // 
-            // cmbAvailableRooms
+            // cmbRoomsNeeded
             // 
-            cmbAvailableRooms.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbAvailableRooms.Font = new Font("Segoe UI", 11F);
-            cmbAvailableRooms.FormattingEnabled = true;
-            cmbAvailableRooms.Location = new Point(36, 491);
-            cmbAvailableRooms.Name = "cmbAvailableRooms";
-            cmbAvailableRooms.Size = new Size(453, 33);
-            cmbAvailableRooms.TabIndex = 14;
-            cmbAvailableRooms.SelectedIndexChanged += cmbAvailableRooms_SelectedIndexChanged;
+            cmbRoomsNeeded.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbRoomsNeeded.Font = new Font("Segoe UI", 10.5F);
+            cmbRoomsNeeded.FormattingEnabled = true;
+            cmbRoomsNeeded.Location = new Point(1050, 36);
+            cmbRoomsNeeded.Name = "cmbRoomsNeeded";
+            cmbRoomsNeeded.Size = new Size(160, 31);
+            cmbRoomsNeeded.TabIndex = 10;
+            cmbRoomsNeeded.SelectedIndexChanged += cmbRoomsNeeded_SelectedIndexChanged;
             // 
-            // lblRoom
+            // lblRoomsNeededTitle
             // 
-            lblRoom.AutoSize = true;
-            lblRoom.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblRoom.Location = new Point(29, 461);
-            lblRoom.Name = "lblRoom";
-            lblRoom.Size = new Size(156, 23);
-            lblRoom.TabIndex = 13;
-            lblRoom.Text = "Available Rooms *";
+            lblRoomsNeededTitle.AutoSize = true;
+            lblRoomsNeededTitle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblRoomsNeededTitle.ForeColor = Color.FromArgb(51, 65, 85);
+            lblRoomsNeededTitle.Location = new Point(1050, 10);
+            lblRoomsNeededTitle.Name = "lblRoomsNeededTitle";
+            lblRoomsNeededTitle.Size = new Size(124, 21);
+            lblRoomsNeededTitle.TabIndex = 9;
+            lblRoomsNeededTitle.Text = "Rooms Needed";
             // 
-            // lblCheckOut
+            // cmbChildren
             // 
-            lblCheckOut.AutoSize = true;
-            lblCheckOut.Font = new Font("Segoe UI", 11F, FontStyle.Italic);
-            lblCheckOut.ForeColor = Color.DimGray;
-            lblCheckOut.Location = new Point(29, 399);
-            lblCheckOut.Name = "lblCheckOut";
-            lblCheckOut.Size = new Size(155, 25);
-            lblCheckOut.TabIndex = 12;
-            lblCheckOut.Text = "[Auto-Computed]";
+            cmbChildren.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbChildren.Font = new Font("Segoe UI", 10.5F);
+            cmbChildren.FormattingEnabled = true;
+            cmbChildren.Location = new Point(830, 36);
+            cmbChildren.Name = "cmbChildren";
+            cmbChildren.Size = new Size(185, 31);
+            cmbChildren.TabIndex = 8;
+            cmbChildren.SelectedIndexChanged += cmbChildren_SelectedIndexChanged;
             // 
-            // lblCheckOutHeader
+            // lblChildrenTitle
             // 
-            lblCheckOutHeader.AutoSize = true;
-            lblCheckOutHeader.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblCheckOutHeader.Location = new Point(29, 369);
-            lblCheckOutHeader.Name = "lblCheckOutHeader";
-            lblCheckOutHeader.Size = new Size(267, 23);
-            lblCheckOutHeader.TabIndex = 11;
-            lblCheckOutHeader.Text = "Check-Out Date/Time (22 Hrs) *";
+            lblChildrenTitle.AutoSize = true;
+            lblChildrenTitle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblChildrenTitle.ForeColor = Color.FromArgb(51, 65, 85);
+            lblChildrenTitle.Location = new Point(830, 10);
+            lblChildrenTitle.Name = "lblChildrenTitle";
+            lblChildrenTitle.Size = new Size(164, 21);
+            lblChildrenTitle.TabIndex = 7;
+            lblChildrenTitle.Text = "Kids 4 & Under (Free)";
+            lblChildrenTitle.UseMnemonic = false;
+            // 
+            // cmbAdults
+            // 
+            cmbAdults.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbAdults.Font = new Font("Segoe UI", 10.5F);
+            cmbAdults.FormattingEnabled = true;
+            cmbAdults.Location = new Point(650, 36);
+            cmbAdults.Name = "cmbAdults";
+            cmbAdults.Size = new Size(145, 31);
+            cmbAdults.TabIndex = 6;
+            cmbAdults.SelectedIndexChanged += cmbAdults_SelectedIndexChanged;
+            // 
+            // lblAdultsTitle
+            // 
+            lblAdultsTitle.AutoSize = true;
+            lblAdultsTitle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblAdultsTitle.ForeColor = Color.FromArgb(51, 65, 85);
+            lblAdultsTitle.Location = new Point(650, 10);
+            lblAdultsTitle.Name = "lblAdultsTitle";
+            lblAdultsTitle.Size = new Size(92, 21);
+            lblAdultsTitle.TabIndex = 5;
+            lblAdultsTitle.Text = "Adults (1-6)";
+            // 
+            // lblNightsBadge
+            // 
+            lblNightsBadge.BackColor = Color.FromArgb(219, 234, 254);
+            lblNightsBadge.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
+            lblNightsBadge.ForeColor = Color.FromArgb(30, 64, 175);
+            lblNightsBadge.Location = new Point(490, 22);
+            lblNightsBadge.Name = "lblNightsBadge";
+            lblNightsBadge.Size = new Size(125, 40);
+            lblNightsBadge.TabIndex = 4;
+            lblNightsBadge.Text = "1 Night";
+            lblNightsBadge.TextAlign = ContentAlignment.MiddleCenter;
+            // 
+            // dtpCheckOut
+            // 
+            dtpCheckOut.CustomFormat = "MMM dd, yyyy";
+            dtpCheckOut.Font = new Font("Segoe UI", 10.5F);
+            dtpCheckOut.Format = DateTimePickerFormat.Custom;
+            dtpCheckOut.Location = new Point(255, 36);
+            dtpCheckOut.Name = "dtpCheckOut";
+            dtpCheckOut.Size = new Size(210, 31);
+            dtpCheckOut.TabIndex = 3;
+            dtpCheckOut.ValueChanged += dtpCheckOut_ValueChanged;
+            // 
+            // lblCheckOutTitle
+            // 
+            lblCheckOutTitle.AutoSize = true;
+            lblCheckOutTitle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblCheckOutTitle.ForeColor = Color.FromArgb(51, 65, 85);
+            lblCheckOutTitle.Location = new Point(255, 10);
+            lblCheckOutTitle.Name = "lblCheckOutTitle";
+            lblCheckOutTitle.Size = new Size(205, 21);
+            lblCheckOutTitle.TabIndex = 2;
+            lblCheckOutTitle.Text = "Check-Out Date (10:00 AM)";
             // 
             // dtpCheckIn
             // 
             dtpCheckIn.CustomFormat = "MMM dd, yyyy";
-            dtpCheckIn.Font = new Font("Segoe UI", 11F);
+            dtpCheckIn.Font = new Font("Segoe UI", 10.5F);
             dtpCheckIn.Format = DateTimePickerFormat.Custom;
-            dtpCheckIn.Location = new Point(29, 296);
+            dtpCheckIn.Location = new Point(18, 36);
             dtpCheckIn.Name = "dtpCheckIn";
-            dtpCheckIn.Size = new Size(185, 32);
-            dtpCheckIn.TabIndex = 10;
-            dtpCheckIn.ValueChanged += CheckInDateTime_Changed;
+            dtpCheckIn.Size = new Size(210, 31);
+            dtpCheckIn.TabIndex = 1;
+            dtpCheckIn.ValueChanged += dtpCheckIn_ValueChanged;
             // 
-            // lblCheckIn
+            // lblCheckInTitle
             // 
-            lblCheckIn.AutoSize = true;
-            lblCheckIn.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblCheckIn.Location = new Point(29, 270);
-            lblCheckIn.Name = "lblCheckIn";
-            lblCheckIn.Size = new Size(135, 23);
-            lblCheckIn.TabIndex = 9;
-            lblCheckIn.Text = "Check-In Date *";
-            // 
-            // nudNights
-            // 
-            nudNights.Enabled = false;
-            nudNights.Font = new Font("Segoe UI", 11F);
-            nudNights.Location = new Point(331, 208);
-            nudNights.Maximum = new decimal(new int[] { 30, 0, 0, 0 });
-            nudNights.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-            nudNights.Name = "nudNights";
-            nudNights.Size = new Size(110, 32);
-            nudNights.TabIndex = 8;
-            nudNights.Value = new decimal(new int[] { 1, 0, 0, 0 });
-            nudNights.ValueChanged += nudNights_ValueChanged;
-            // 
-            // lblNights
-            // 
-            lblNights.AutoSize = true;
-            lblNights.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblNights.Location = new Point(331, 178);
-            lblNights.Name = "lblNights";
-            lblNights.Size = new Size(76, 23);
-            lblNights.TabIndex = 7;
-            lblNights.Text = "Nights *";
-            // 
-            // nudChildren
-            // 
-            nudChildren.Font = new Font("Segoe UI", 11F);
-            nudChildren.Location = new Point(180, 208);
-            nudChildren.Maximum = new decimal(new int[] { 8, 0, 0, 0 });
-            nudChildren.Name = "nudChildren";
-            nudChildren.Size = new Size(130, 32);
-            nudChildren.TabIndex = 6;
-            nudChildren.ValueChanged += nudChildren_ValueChanged;
-            nudChildren.Leave += nudChildren_Leave;
-            // 
-            // lblChildren
-            // 
-            lblChildren.AutoSize = true;
-            lblChildren.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblChildren.Location = new Point(180, 178);
-            lblChildren.Name = "lblChildren";
-            lblChildren.Size = new Size(91, 23);
-            lblChildren.TabIndex = 5;
-            lblChildren.Text = "Children *";
-            // 
-            // nudAdults
-            // 
-            nudAdults.Enabled = false;
-            nudAdults.Font = new Font("Segoe UI", 11F);
-            nudAdults.Location = new Point(29, 208);
-            nudAdults.Maximum = new decimal(new int[] { 8, 0, 0, 0 });
-            nudAdults.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-            nudAdults.Name = "nudAdults";
-            nudAdults.Size = new Size(130, 32);
-            nudAdults.TabIndex = 4;
-            nudAdults.Value = new decimal(new int[] { 1, 0, 0, 0 });
-            nudAdults.ValueChanged += nudAdults_ValueChanged;
-            // 
-            // lblAdults
-            // 
-            lblAdults.AutoSize = true;
-            lblAdults.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblAdults.Location = new Point(29, 178);
-            lblAdults.Name = "lblAdults";
-            lblAdults.Size = new Size(75, 23);
-            lblAdults.TabIndex = 3;
-            lblAdults.Text = "Adults *";
-            // 
-            // txtGuestSearch
-            // 
-            txtGuestSearch.Font = new Font("Segoe UI", 11F);
-            txtGuestSearch.Location = new Point(29, 120);
-            txtGuestSearch.Name = "txtGuestSearch";
-            txtGuestSearch.Size = new Size(460, 32);
-            txtGuestSearch.TabIndex = 2;
-            txtGuestSearch.TextChanged += txtGuestSearch_TextChanged;
-            // 
-            // lblGuestSearch
-            // 
-            lblGuestSearch.AutoSize = true;
-            lblGuestSearch.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblGuestSearch.Location = new Point(29, 90);
-            lblGuestSearch.Name = "lblGuestSearch";
-            lblGuestSearch.Size = new Size(248, 23);
-            lblGuestSearch.TabIndex = 1;
-            lblGuestSearch.Text = "Search Guest (Code/Mobile) *";
-            // 
-            // lblTitleLeft
-            // 
-            lblTitleLeft.AutoSize = true;
-            lblTitleLeft.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
-            lblTitleLeft.Location = new Point(29, 20);
-            lblTitleLeft.Name = "lblTitleLeft";
-            lblTitleLeft.Size = new Size(287, 37);
-            lblTitleLeft.TabIndex = 0;
-            lblTitleLeft.Text = "Advance Reservation";
-            // 
-            // pnlRight
-            // 
-            pnlRight.BackColor = Color.White;
-            pnlRight.BorderStyle = BorderStyle.FixedSingle;
-            pnlRight.Controls.Add(btnCancel);
-            pnlRight.Controls.Add(btnConfirm);
-            pnlRight.Controls.Add(dgvReservations);
-            pnlRight.Controls.Add(lblTitleRight);
-            pnlRight.Location = new Point(604, 25);
-            pnlRight.Name = "pnlRight";
-            pnlRight.Size = new Size(1276, 831);
-            pnlRight.TabIndex = 1;
-            // 
-            // btnCancel
-            // 
-            btnCancel.BackColor = Color.FromArgb(239, 68, 68);
-            btnCancel.FlatStyle = FlatStyle.Flat;
-            btnCancel.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-            btnCancel.ForeColor = Color.White;
-            btnCancel.Location = new Point(240, 738);
-            btnCancel.Name = "btnCancel";
-            btnCancel.Size = new Size(200, 50);
-            btnCancel.TabIndex = 3;
-            btnCancel.Text = "✖️ Cancel";
-            btnCancel.UseVisualStyleBackColor = false;
-            btnCancel.Click += btnCancel_Click;
-            // 
-            // btnConfirm
-            // 
-            btnConfirm.BackColor = Color.FromArgb(34, 197, 94);
-            btnConfirm.FlatStyle = FlatStyle.Flat;
-            btnConfirm.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-            btnConfirm.ForeColor = Color.White;
-            btnConfirm.Location = new Point(23, 738);
-            btnConfirm.Name = "btnConfirm";
-            btnConfirm.Size = new Size(200, 50);
-            btnConfirm.TabIndex = 2;
-            btnConfirm.Text = "✔️ Confirm";
-            btnConfirm.UseVisualStyleBackColor = false;
-            btnConfirm.Click += btnConfirm_Click;
-            // 
-            // dgvReservations
-            // 
-            dgvReservations.AllowUserToAddRows = false;
-            dgvReservations.AllowUserToDeleteRows = false;
-            dgvReservations.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dgvReservations.BackgroundColor = Color.FromArgb(248, 250, 252);
-            dgvReservations.ColumnHeadersHeight = 40;
-            dgvReservations.Location = new Point(23, 77);
-            dgvReservations.MultiSelect = false;
-            dgvReservations.Name = "dgvReservations";
-            dgvReservations.ReadOnly = true;
-            dgvReservations.RowHeadersVisible = false;
-            dgvReservations.RowHeadersWidth = 51;
-            dgvReservations.RowTemplate.Height = 35;
-            dgvReservations.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvReservations.Size = new Size(1211, 641);
-            dgvReservations.TabIndex = 1;
-            // 
-            // lblTitleRight
-            // 
-            lblTitleRight.AutoSize = true;
-            lblTitleRight.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
-            lblTitleRight.Location = new Point(18, 20);
-            lblTitleRight.Name = "lblTitleRight";
-            lblTitleRight.Size = new Size(317, 37);
-            lblTitleRight.TabIndex = 0;
-            lblTitleRight.Text = "Reservation Dashboard";
+            lblCheckInTitle.AutoSize = true;
+            lblCheckInTitle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+            lblCheckInTitle.ForeColor = Color.FromArgb(51, 65, 85);
+            lblCheckInTitle.Location = new Point(18, 10);
+            lblCheckInTitle.Name = "lblCheckInTitle";
+            lblCheckInTitle.Size = new Size(184, 21);
+            lblCheckInTitle.TabIndex = 0;
+            lblCheckInTitle.Text = "Check-In Date (2:00 PM)";
             // 
             // ReservationControl
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.Silver;
-            Controls.Add(pnlRight);
-            Controls.Add(pnlLeft);
+            Controls.Add(pnlMainScroll);
             Name = "ReservationControl";
             Size = new Size(1920, 881);
             Load += ReservationControl_Load;
-            pnlLeft.ResumeLayout(false);
-            pnlLeft.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)nudMinute).EndInit();
-            ((System.ComponentModel.ISupportInitialize)nudHour).EndInit();
-            ((System.ComponentModel.ISupportInitialize)nudNights).EndInit();
-            ((System.ComponentModel.ISupportInitialize)nudChildren).EndInit();
-            ((System.ComponentModel.ISupportInitialize)nudAdults).EndInit();
-            pnlRight.ResumeLayout(false);
-            pnlRight.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)dgvReservations).EndInit();
+            pnlMainScroll.ResumeLayout(false);
+            pnlRightSummary.ResumeLayout(false);
+            pnlBookingFooter.ResumeLayout(false);
+            pnlBookingFooter.PerformLayout();
+            pnlRoomsContainer.ResumeLayout(false);
+            pnlTopBar.ResumeLayout(false);
+            pnlTopBar.PerformLayout();
             ResumeLayout(false);
         }
 
         #endregion
 
-        private System.Windows.Forms.Panel pnlLeft;
-        private System.Windows.Forms.Panel pnlRight;
-        private System.Windows.Forms.Label lblTitleLeft;
-        private System.Windows.Forms.Label lblGuestSearch;
-        private System.Windows.Forms.TextBox txtGuestSearch;
-        private System.Windows.Forms.Label lblAdults;
-        private System.Windows.Forms.NumericUpDown nudAdults;
-        private System.Windows.Forms.Label lblChildren;
-        private System.Windows.Forms.NumericUpDown nudChildren;
-        private System.Windows.Forms.Label lblNights;
-        private System.Windows.Forms.NumericUpDown nudNights;
-        private System.Windows.Forms.Label lblCheckIn;
-        private System.Windows.Forms.DateTimePicker dtpCheckIn;
-        private System.Windows.Forms.Label lblCheckInTime;
-        private System.Windows.Forms.NumericUpDown nudHour;
-        private System.Windows.Forms.Label lblTimeColon;
-        private System.Windows.Forms.NumericUpDown nudMinute;
-        private System.Windows.Forms.RadioButton rdoAM;
-        private System.Windows.Forms.RadioButton rdoPM;
-        private System.Windows.Forms.Label lblCheckOutHeader;
-        private System.Windows.Forms.Label lblCheckOut;
-        private System.Windows.Forms.Label lblRoom;
-        private System.Windows.Forms.ComboBox cmbAvailableRooms;
-        private System.Windows.Forms.Label lblFirstRoomChoice;
-        private System.Windows.Forms.Label lblSecondRoomChoice;
-        private System.Windows.Forms.Label lblTotalAmountHeader;
-        private System.Windows.Forms.Label lblTotalAmount;
-        private System.Windows.Forms.Button btnSaveReservation;
-        private System.Windows.Forms.Label lblTitleRight;
-        private System.Windows.Forms.DataGridView dgvReservations;
-        private System.Windows.Forms.Button btnConfirm;
-        private System.Windows.Forms.Button btnCancel;
-        private System.Windows.Forms.Button btnEditMultiRoom;
-        private Label label1;
-        private Label label3;
-        private Label label2;
+        private Panel pnlMainScroll;
+        private Panel pnlTopBar;
+        private Label lblCheckInTitle;
+        private DateTimePicker dtpCheckIn;
+        private Label lblCheckOutTitle;
+        private DateTimePicker dtpCheckOut;
+        private Label lblNightsBadge;
+        private Label lblAdultsTitle;
+        private ComboBox cmbAdults;
+        private Label lblChildrenTitle;
+        private ComboBox cmbChildren;
+        private Label lblRoomsNeededTitle;
+        private ComboBox cmbRoomsNeeded;
+        private TableLayoutPanel tlpTiers;
+        private Panel pnlRoomsContainer;
+        private Label lblRoomsHeader;
+        private FlowLayoutPanel flpRooms;
+        private Panel pnlRightSummary;
+        private Label lblSelectedHeader;
+        private TableLayoutPanel tlpSelectedRooms;
+        private Label lblAmenitiesHeader;
+        private FlowLayoutPanel flpAmenities;
+        private Panel pnlBookingFooter;
+        private Label lblStaySummary;
+        private Label lblSubtotalTitle;
+        private Label lblRoomSubtotal;
+        private Button btnBookNow;
     }
 }

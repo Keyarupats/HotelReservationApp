@@ -142,11 +142,11 @@
             lblRoomRate.AutoSize = true;
             lblRoomRate.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Point, 0);
             lblRoomRate.ForeColor = Color.DimGray;
-            lblRoomRate.Location = new Point(318, 381);
+            lblRoomRate.Location = new Point(294, 381);
             lblRoomRate.Name = "lblRoomRate";
-            lblRoomRate.Size = new Size(81, 31);
+            lblRoomRate.Size = new Size(114, 31);
             lblRoomRate.TabIndex = 12;
-            lblRoomRate.Text = "₱1,200";
+            lblRoomRate.Text = "₱1,600.00";
             // 
             // lblRoomTier
             // 
@@ -166,9 +166,9 @@
             label6.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
             label6.Location = new Point(22, 622);
             label6.Name = "label6";
-            label6.Size = new Size(199, 31);
+            label6.Size = new Size(209, 31);
             label6.TabIndex = 10;
-            label6.Text = "10 y.o. and below:";
+            label6.Text = "Children (≤4 Free):";
             // 
             // label5
             // 
@@ -176,9 +176,9 @@
             label5.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
             label5.Location = new Point(22, 580);
             label5.Name = "label5";
-            label5.Size = new Size(158, 31);
+            label5.Size = new Size(107, 31);
             label5.TabIndex = 9;
-            label5.Text = "Above 10 y.o.:";
+            label5.Text = "Max Pax:";
             // 
             // label4
             // 
