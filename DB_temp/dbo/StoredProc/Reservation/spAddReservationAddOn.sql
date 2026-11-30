@@ -1,4 +1,4 @@
-﻿CREATE PROCEDURE spAddReservationAddOn
+CREATE PROCEDURE spAddReservationAddOn
     @ReservationId INT,
     @MenuItemId INT,
     @Quantity INT,

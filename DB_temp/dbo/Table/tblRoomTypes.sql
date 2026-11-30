@@ -1,8 +1,9 @@
-﻿CREATE TABLE [dbo].[tblRoomTypes]
-(
-    [RoomTypeId] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-    [TypeName] NVARCHAR(30) NOT NULL UNIQUE,
-    [RatePerAdult] DECIMAL(10,2) NOT NULL,
-    [OverstayRatePerHour] DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    [StayHours] INT NOT NULL DEFAULT 22
+CREATE TABLE tblRoomTypes (
+    RoomTypeId INT IDENTITY(1,1) PRIMARY KEY NOT NULL,
+    TypeName NVARCHAR(30) NOT NULL UNIQUE,
+    Rate2Pax DECIMAL(10,2) NOT NULL CHECK (Rate2Pax >= 0),
+    Rate4Pax DECIMAL(10,2) NOT NULL CHECK (Rate4Pax >= 0),
+    Rate6Pax DECIMAL(10,2) NOT NULL CHECK (Rate6Pax >= 0),
+    OverstayRatePer30Min DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (OverstayRatePer30Min >= 0)
 );
+GO

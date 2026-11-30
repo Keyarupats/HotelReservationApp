@@ -1,4 +1,4 @@
-﻿CREATE PROCEDURE spUpdateRoomStatus
+CREATE PROCEDURE spUpdateRoomStatus
     @RoomId INT,
     @Status NVARCHAR(20)
 AS

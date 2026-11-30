@@ -1,7 +1,8 @@
-﻿CREATE PROCEDURE spGetRoomTypes
+CREATE PROCEDURE spGetRoomTypes
 AS
 BEGIN
-    SELECT RoomTypeId, TypeName, RatePerAdult, OverstayRatePerHour, StayHours
+    SET NOCOUNT ON;
+    SELECT RoomTypeId, TypeName, Rate2Pax, Rate4Pax, Rate6Pax, OverstayRatePer30Min
     FROM tblRoomTypes
     ORDER BY RoomTypeId ASC;
 END
