@@ -1,4 +1,5 @@
 ﻿using HotelReservation;
+using HotelReservation.BusinessLogic.Controller;
 using Model;
 using System;
 using System.Collections.Generic;
@@ -12,6 +13,7 @@ namespace UI
     {
         private Label activeNavLabel = null;
         private readonly Dictionary<Label, Padding> restingMargins = new Dictionary<Label, Padding>();
+        private bool isAdmin = false;
 
         // Neutral monochrome shadow palette
         private readonly Color activeShadowBackColor = Color.FromArgb(232, 236, 241);
@@ -31,7 +33,7 @@ namespace UI
 
         private void ApplyRoleBasedNavigation()
         {
-            bool isAdmin = string.Equals(UserSession.CurrentRole?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase);
+            isAdmin = string.Equals(UserSession.CurrentRole?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase);
 
             lblRoleName.Text = isAdmin ? "ADMIN" : "FRONTDESK";
 
@@ -39,39 +41,38 @@ namespace UI
 
             if (isAdmin)
             {
-                // Admin: Home, Rooms, Guests, Receipt
+                // Admin: Home (Reports), Room Status, Guest Directory, Receipt Summary
                 lblHome.Visible = true;
+                lblReservation.Visible = false;
+                lblWalkIn.Visible = false;
+                lblBilling.Visible = false;
                 lblRoom.Visible = true;
                 lblGuests.Visible = true;
-                lblReservation.Visible = false;
-                lblCheckIn.Visible = false;
-                lblBilling.Visible = false;
                 lblReceipt.Visible = true;
             }
             else
             {
-                // Front Desk: Rooms, Guests, Reservation, Check-In, Check-Out and Billing, Receipt
-                lblHome.Visible = false;
+                // Front Desk: Home, Reservation, Walk-In, Check-Out, Room Status, Guest Directory, Receipt Summary
+                lblHome.Visible = true;
+                lblReservation.Visible = true;
+                lblWalkIn.Visible = true;
+                lblBilling.Visible = true;
                 lblRoom.Visible = true;
                 lblGuests.Visible = true;
-                lblReservation.Visible = true;
-                lblCheckIn.Visible = true;
-                lblBilling.Visible = true;
                 lblReceipt.Visible = true;
             }
 
             flpNav.ResumeLayout();
 
             // Set default active tab and initial view per role
+            SetActiveNav(lblHome);
             if (isAdmin)
             {
-                SetActiveNav(lblHome);
-                LoadUserContorl(new ReportsUserControl());
+                LoadUserControl(new ReportsUserControl());
             }
             else
             {
-                SetActiveNav(lblRoom);
-                LoadUserContorl(new RoomsUserControl());
+                LoadFrontDeskHome();
             }
         }
 
@@ -80,11 +81,11 @@ namespace UI
             Label[] navLabels =
             {
                 lblHome,
+                lblReservation,
+                lblWalkIn,
+                lblBilling,
                 lblRoom,
                 lblGuests,
-                lblReservation,
-                lblCheckIn,
-                lblBilling,
                 lblReceipt
             };
 
@@ -137,12 +138,13 @@ namespace UI
 
         private void btnLogout_Click(object sender, EventArgs e)
         {
+            new UserController().Logout();
             this.Close();
             LoginForm loginForm = new LoginForm();
             loginForm.Show();
         }
 
-        private void LoadUserContorl(UserControl uc)
+        private void LoadUserControl(UserControl uc)
         {
             pnlContent.Controls.Clear();
             uc.Dock = DockStyle.Fill;
@@ -150,53 +152,75 @@ namespace UI
             uc.BringToFront();
         }
 
+        private void LoadFrontDeskHome()
+        {
+            ReservationControl home = new ReservationControl();
+            home.BookNowRequested += (s, args) => LoadBookNow(args);
+            LoadUserControl(home);
+        }
+
+        private void LoadBookNow(BookNowNavigationEventArgs args)
+        {
+            BookNowControl bookNow = new BookNowControl(args);
+            bookNow.BackRequested += (s, e) => LoadFrontDeskHome();
+            bookNow.BookingCompleted += (s, e) => LoadFrontDeskHome();
+            LoadUserControl(bookNow);
+        }
+
         private void lblHome_Click(object sender, EventArgs e)
         {
             if (activeNavLabel == lblHome) return;
             SetActiveNav(lblHome);
-            LoadUserContorl(new ReportsUserControl());
-        }
-
-        private void lblRoom_Click(object sender, EventArgs e)
-        {
-            if (activeNavLabel == lblRoom) return;
-            SetActiveNav(lblRoom);
-            LoadUserContorl(new RoomsUserControl());
-        }
-
-        private void lblGuests_Click(object sender, EventArgs e)
-        {
-            if (activeNavLabel == lblGuests) return;
-            SetActiveNav(lblGuests);
-            LoadUserContorl(new GuestDirectoryControl());
+            if (isAdmin)
+            {
+                LoadUserControl(new ReportsUserControl());
+            }
+            else
+            {
+                LoadFrontDeskHome();
+            }
         }
 
         private void lblReservation_Click(object sender, EventArgs e)
         {
             if (activeNavLabel == lblReservation) return;
             SetActiveNav(lblReservation);
-            LoadUserContorl(new ReservationControl());
+            LoadUserControl(new ArrivingReservation());
         }
 
-        private void lblCheckIn_Click(object sender, EventArgs e)
+        private void lblWalkIn_Click(object sender, EventArgs e)
         {
-            if (activeNavLabel == lblCheckIn) return;
-            SetActiveNav(lblCheckIn);
-            LoadUserContorl(new CheckInContainer());
+            if (activeNavLabel == lblWalkIn) return;
+            SetActiveNav(lblWalkIn);
+            LoadUserControl(new WalkInCheckIn());
         }
 
         private void lblBilling_Click(object sender, EventArgs e)
         {
             if (activeNavLabel == lblBilling) return;
             SetActiveNav(lblBilling);
-            LoadUserContorl(new BillingUserControl());
+            LoadUserControl(new BillingUserControl());
+        }
+
+        private void lblRoom_Click(object sender, EventArgs e)
+        {
+            if (activeNavLabel == lblRoom) return;
+            SetActiveNav(lblRoom);
+            LoadUserControl(new RoomsUserControl());
+        }
+
+        private void lblGuests_Click(object sender, EventArgs e)
+        {
+            if (activeNavLabel == lblGuests) return;
+            SetActiveNav(lblGuests);
+            LoadUserControl(new GuestDirectoryControl());
         }
 
         private void lblReceipt_Click(object sender, EventArgs e)
         {
             if (activeNavLabel == lblReceipt) return;
             SetActiveNav(lblReceipt);
-            LoadUserContorl(new ReceiptUserControl());
+            LoadUserControl(new ReceiptUserControl());
         }
     }
 }

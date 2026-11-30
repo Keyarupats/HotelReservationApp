@@ -32,7 +32,6 @@
             panel1 = new Panel();
             lblErrorMessage = new Label();
             btnClear = new Button();
-            cmbRole = new ComboBox();
             panel3 = new Panel();
             txtPassword = new TextBox();
             panel2 = new Panel();
@@ -57,7 +56,6 @@
             panel1.BorderStyle = BorderStyle.FixedSingle;
             panel1.Controls.Add(lblErrorMessage);
             panel1.Controls.Add(btnClear);
-            panel1.Controls.Add(cmbRole);
             panel1.Controls.Add(panel3);
             panel1.Controls.Add(panel2);
             panel1.Controls.Add(btnLogin);
@@ -72,21 +70,23 @@
             // 
             lblErrorMessage.AutoSize = true;
             lblErrorMessage.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            lblErrorMessage.ForeColor = SystemColors.ActiveCaptionText;
+            lblErrorMessage.ForeColor = Color.Crimson;
             lblErrorMessage.Location = new Point(31, 111);
             lblErrorMessage.Name = "lblErrorMessage";
             lblErrorMessage.Size = new Size(238, 23);
             lblErrorMessage.TabIndex = 14;
-            lblErrorMessage.Text = "Enter a valid data in this fields";
+            lblErrorMessage.Text = "Invalid username or password.";
+            lblErrorMessage.Visible = false;
             // 
             // btnClear
             // 
             btnClear.BackColor = Color.White;
+            btnClear.Cursor = Cursors.Hand;
             btnClear.FlatAppearance.BorderColor = Color.FromArgb(128, 128, 255);
             btnClear.FlatAppearance.BorderSize = 2;
             btnClear.FlatStyle = FlatStyle.Flat;
             btnClear.ForeColor = Color.FromArgb(128, 128, 255);
-            btnClear.Location = new Point(32, 375);
+            btnClear.Location = new Point(32, 335);
             btnClear.Name = "btnClear";
             btnClear.Size = new Size(126, 43);
             btnClear.TabIndex = 13;
@@ -94,21 +94,11 @@
             btnClear.UseVisualStyleBackColor = false;
             btnClear.Click += btnClear_Click;
             // 
-            // cmbRole
-            // 
-            cmbRole.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbRole.FormattingEnabled = true;
-            cmbRole.Location = new Point(32, 309);
-            cmbRole.Margin = new Padding(3, 4, 3, 4);
-            cmbRole.Name = "cmbRole";
-            cmbRole.Size = new Size(303, 28);
-            cmbRole.TabIndex = 12;
-            // 
             // panel3
             // 
             panel3.BackColor = SystemColors.ControlLight;
             panel3.Controls.Add(txtPassword);
-            panel3.Location = new Point(26, 229);
+            panel3.Location = new Point(26, 239);
             panel3.Name = "panel3";
             panel3.Size = new Size(310, 45);
             panel3.TabIndex = 11;
@@ -132,7 +122,7 @@
             // 
             panel2.BackColor = SystemColors.ControlLight;
             panel2.Controls.Add(txtUsername);
-            panel2.Location = new Point(25, 152);
+            panel2.Location = new Point(25, 162);
             panel2.Name = "panel2";
             panel2.Size = new Size(310, 45);
             panel2.TabIndex = 10;
@@ -154,8 +144,9 @@
             // btnLogin
             // 
             btnLogin.BackColor = Color.FromArgb(128, 128, 255);
+            btnLogin.Cursor = Cursors.Hand;
             btnLogin.ForeColor = SystemColors.ButtonHighlight;
-            btnLogin.Location = new Point(186, 375);
+            btnLogin.Location = new Point(186, 335);
             btnLogin.Name = "btnLogin";
             btnLogin.Size = new Size(126, 43);
             btnLogin.TabIndex = 6;
@@ -231,6 +222,7 @@
             // 
             // btnExit
             // 
+            btnExit.Cursor = Cursors.Hand;
             btnExit.Image = (Image)resources.GetObject("btnExit.Image");
             btnExit.Location = new Point(873, 15);
             btnExit.Name = "btnExit";
@@ -242,6 +234,7 @@
             // 
             // LoginForm
             // 
+            AcceptButton = btnLogin;
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(920, 616);
@@ -276,7 +269,6 @@
         private Panel panel3;
         private TextBox txtPassword;
         private Panel panel4;
-        private ComboBox cmbRole;
         private Label label7;
         private Label label6;
         private Label label3;

@@ -1,6 +1,5 @@
 ﻿using HotelReservation.BusinessLogic.Controller;
 using Model;
-using System.Collections;
 using UI;
 using UI.Dialogs.LogIn;
 
@@ -9,17 +8,11 @@ namespace HotelReservation
     public partial class LoginForm : Form
     {
         private readonly UserController _userController;
-        private ArrayList role;
 
         public LoginForm()
         {
             InitializeComponent();
             _userController = new UserController();
-            role = new ArrayList
-            {
-                "Admin",
-                "Front Desk Staff"
-            };
         }
 
         private void txtUsername_Enter(object sender, EventArgs e)
@@ -62,23 +55,22 @@ namespace HotelReservation
 
         private void LoginPageForm_Load(object sender, EventArgs e)
         {
-            cmbRole.DataSource = role;
-            cmbRole.SelectedIndex = -1;
+            lblErrorMessage.Visible = false;
         }
 
         private void btnLogin_Click(object sender, EventArgs e)
         {
-            string username = txtUsername.Text.Trim();
-            string password = txtPassword.Text.Trim();
-            string role = cmbRole.SelectedItem != null ? cmbRole.SelectedItem.ToString() : "";
-            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password) || string.IsNullOrEmpty(role))
+            string username = txtUsername.Text == "Username" ? "" : txtUsername.Text.Trim();
+            string password = txtPassword.Text == "Password" ? "" : txtPassword.Text.Trim();
+
+            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
             {
-                lblErrorMessage.Text = "Please fill fields and select a Role.";
+                lblErrorMessage.Text = "Please enter username and password.";
                 lblErrorMessage.Visible = true;
                 return;
             }
-            UserController userController = new UserController();
-            UserModel user = userController.Authenticate(username, password, role);
+
+            UserModel? user = _userController.Authenticate(username, password);
             if (user != null)
             {
                 lblErrorMessage.Visible = false;
@@ -88,7 +80,7 @@ namespace HotelReservation
             }
             else
             {
-                lblErrorMessage.Text = "Invalid field or role mismatch.";
+                lblErrorMessage.Text = "Invalid username or password.";
                 lblErrorMessage.Visible = true;
             }
         }
@@ -108,36 +100,15 @@ namespace HotelReservation
 
         private void btnClear_Click(object sender, EventArgs e)
         {
-            if (txtPassword.Text == "Password" && txtUsername.Text == "Username")
-            {
-                txtPassword.Text = "";
-                txtPassword.ForeColor = Color.Black;
-                txtPassword.UseSystemPasswordChar = true;
+            txtUsername.Text = "Username";
+            txtUsername.ForeColor = Color.Gray;
+            txtUsername.UseSystemPasswordChar = false;
 
-                txtUsername.Text = "";
-                txtUsername.ForeColor = Color.Black;
-                txtUsername.UseSystemPasswordChar = true;
-            }
-            else if (!string.IsNullOrWhiteSpace(txtPassword.Text) && !string.IsNullOrWhiteSpace(txtUsername.Text))
-            {
-                txtPassword.Text = "Password";
-                txtPassword.ForeColor = Color.Gray;
-                txtPassword.UseSystemPasswordChar = false;
+            txtPassword.Text = "Password";
+            txtPassword.ForeColor = Color.Gray;
+            txtPassword.UseSystemPasswordChar = false;
 
-                txtUsername.Text = "Username";
-                txtUsername.ForeColor = Color.Gray;
-                txtUsername.UseSystemPasswordChar = false;
-            }
-            else if (string.IsNullOrWhiteSpace(txtPassword.Text) && string.IsNullOrWhiteSpace(txtUsername.Text))
-            {
-                txtPassword.Text = "Password";
-                txtPassword.ForeColor = Color.Gray;
-                txtPassword.UseSystemPasswordChar = false;
-
-                txtUsername.Text = "Username";
-                txtUsername.ForeColor = Color.Gray;
-                txtUsername.UseSystemPasswordChar = false;
-            }
+            lblErrorMessage.Visible = false;
         }
 
         private void txtPassword_MouseHover(object sender, EventArgs e)
