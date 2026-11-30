@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data;
+using System.Linq;
+using System.Text.RegularExpressions;
 using HotelReservation.BusinessLogic.Repository;
 using Model;
 
@@ -8,124 +9,257 @@ namespace HotelReservation.BusinessLogic.Controller
 {
     public class ReservationController
     {
-        private ReservationRepository reservationRepository;
-        private RoomRepository roomRepository;
+        public const decimal RollawayFeePerNight = 800.00m;
+        public const decimal VatRate = 0.12m;
+        public const decimal DownPaymentRate = 0.50m;
+        public const int MaxRoomsPerBooking = 4;
+        public const string DiscountRegular = "Regular";
+        public const string DiscountSeniorPwd = "Senior Citizen / PWD";
+        public const decimal SeniorPwdDiscountRate = 0.20m;
+
+        private readonly ReservationRepository reservationRepository;
+        private readonly BillingController billingController;
 
         public ReservationController()
         {
             reservationRepository = new ReservationRepository();
-            roomRepository = new RoomRepository();
+            billingController = new BillingController();
         }
 
-        public DateTime ComputeCheckOut(DateTime checkInDateTime)
+        public static string NormalizeDiscountType(string? discountType)
         {
-            return checkInDateTime.AddHours(22);
+            return string.Equals(discountType?.Trim(), DiscountSeniorPwd, StringComparison.OrdinalIgnoreCase)
+                ? DiscountSeniorPwd
+                : DiscountRegular;
         }
 
-        public decimal CalculateTotalQuote(decimal ratePerAdult, int adults)
+        public BookingQuoteModel CalculateQuote(IEnumerable<SelectedRoomItem> selectedRooms, DateTime checkInDate, DateTime checkOutDate, int rollawayCount, string? discountType = DiscountRegular)
         {
-            if (adults < 1)
+            int nights = Math.Max(0, (checkOutDate.Date - checkInDate.Date).Days);
+            decimal nightlyTotal = selectedRooms?.Sum(r => r.RatePerNight) ?? 0.00m;
+            decimal roomCharge = nightlyTotal * nights;
+            decimal rollawayFee = Math.Max(0, rollawayCount) * RollawayFeePerNight * nights;
+            decimal subtotal = roomCharge + rollawayFee;
+
+            string normalizedType = NormalizeDiscountType(discountType);
+            bool isSeniorPwd = normalizedType == DiscountSeniorPwd;
+            decimal discountRate = isSeniorPwd ? SeniorPwdDiscountRate : 0.00m;
+            decimal discountAmount = Math.Round(subtotal * discountRate, 2, MidpointRounding.AwayFromZero);
+            decimal vat = isSeniorPwd ? 0.00m : Math.Round(subtotal * VatRate, 2, MidpointRounding.AwayFromZero);
+            decimal gross = (subtotal - discountAmount) + vat;
+            decimal downPayment = Math.Round(gross * DownPaymentRate, 2, MidpointRounding.AwayFromZero);
+
+            return new BookingQuoteModel
             {
-                return 0.00m;
-            }
-            return ratePerAdult * adults;
+                Nights = nights,
+                RoomCharge = roomCharge,
+                RollawayFee = rollawayFee,
+                Subtotal = subtotal,
+                DiscountType = normalizedType,
+                DiscountRate = discountRate,
+                DiscountAmount = discountAmount,
+                VatAmount = vat,
+                GrossTotal = gross,
+                DownPayment = downPayment
+            };
         }
 
-        public int CreateBooking(ReservationModel reservation)
+        public static bool ValidatePayment(PaymentInputModel payment, decimal amountDue, out string errorMessage)
         {
-            if (reservation == null)
+            if (amountDue <= 0)
             {
-                return 0;
+                errorMessage = string.Empty;
+                return true;
             }
 
-            if (reservation.GuestId <= 0 || reservation.RoomId <= 0 || reservation.Adults < 1)
+            if (payment == null)
             {
-                return 0;
+                errorMessage = "Payment details are required.";
+                return false;
             }
 
-            reservation.ExpectedCheckOutDateTime = ComputeCheckOut(reservation.CheckInDateTime);
-            reservation.TotalAmount = CalculateTotalQuote(reservation.RatePerAdult, reservation.Adults);
-
-            if (string.IsNullOrEmpty(reservation.Status))
+            if (string.Equals(payment.PaymentMode, "Cash", StringComparison.OrdinalIgnoreCase))
             {
-                if (reservation.AmountPaid > 0)
+                if (payment.AmountPaid < amountDue)
                 {
-                    reservation.Status = "Confirmed";
+                    errorMessage = $"Cash tendered must be at least ₱{amountDue:#,##0.00}.";
+                    return false;
                 }
-                else
-                {
-                    reservation.Status = "Pending";
-                }
+
+                payment.PaymentMode = "Cash";
+                payment.AmountDue = amountDue;
+                payment.ChangeAmount = payment.AmountPaid - amountDue;
+                payment.ReferenceNo = null;
+                errorMessage = string.Empty;
+                return true;
             }
 
-            return reservationRepository.CreateReservation(reservation);
-        }
-
-        public List<ReservationModel> GetReservations(string statusFilter, DateTime? filterDate)
-        {
-            return reservationRepository.GetReservations(statusFilter, filterDate);
-        }
-
-        public DataTable GetArrivingReservations(string keyword)
-        {
-            return reservationRepository.GetArrivingReservations(keyword);
-        }
-
-        public bool ConfirmBooking(int reservationId)
-        {
-            return reservationRepository.UpdateReservationStatus(reservationId, "Confirmed");
-        }
-
-        public bool CancelBooking(int reservationId, int roomId)
-        {
-            bool success = reservationRepository.UpdateReservationStatus(reservationId, "Cancelled");
-            if (success)
+            if (string.Equals(payment.PaymentMode, "Debit/Credit/E-Wallet", StringComparison.OrdinalIgnoreCase))
             {
-                roomRepository.UpdateRoomStatus(roomId, "Available");
+                string refNo = (payment.ReferenceNo ?? string.Empty).Trim();
+                if (!Regex.IsMatch(refNo, @"^\d{12}$"))
+                {
+                    errorMessage = "Debit / Credit / E-Wallet requires an exact 12-digit numeric reference number.";
+                    return false;
+                }
+
+                payment.PaymentMode = "Debit/Credit/E-Wallet";
+                payment.AmountDue = amountDue;
+                payment.AmountPaid = amountDue;
+                payment.ChangeAmount = 0.00m;
+                payment.ReferenceNo = refNo;
+                errorMessage = string.Empty;
+                return true;
             }
-            return success;
+
+            errorMessage = "Please select a valid Mode of Payment.";
+            return false;
         }
 
-        public bool CheckInBooking(int[] reservationIds, int[] roomIds)
+        public bool CreateBooking(BookingRequestModel request, out BookingResultModel? result, out string message)
         {
-            if (reservationIds == null || roomIds == null || reservationIds.Length != roomIds.Length)
+            result = null;
+
+            if (request == null || request.GuestId <= 0)
+            {
+                message = "Please select or register a guest first.";
+                return false;
+            }
+
+            if (request.SelectedRooms == null || request.SelectedRooms.Count == 0 || request.SelectedRooms.Count > MaxRoomsPerBooking)
+            {
+                message = "Please select between 1 and 4 rooms.";
+                return false;
+            }
+
+            if (request.CheckInDate.Date < DateTime.Today)
+            {
+                message = "Check-In Date must be today or later.";
+                return false;
+            }
+
+            if (request.CheckOutDate.Date <= request.CheckInDate.Date)
+            {
+                message = "Check-Out Date must be at least 1 night after Check-In Date.";
+                return false;
+            }
+
+            request.DiscountType = NormalizeDiscountType(request.DiscountType);
+            BookingQuoteModel quote = CalculateQuote(request.SelectedRooms, request.CheckInDate, request.CheckOutDate, request.RollawayCount, request.DiscountType);
+            PaymentInputModel payment = new PaymentInputModel
+            {
+                PaymentMode = request.PaymentMode,
+                AmountDue = quote.DownPayment,
+                AmountPaid = request.AmountPaid,
+                ReferenceNo = request.ReferenceNo
+            };
+
+            if (!ValidatePayment(payment, quote.DownPayment, out message))
             {
                 return false;
             }
 
-            bool allSuccess = true;
-            for (int i = 0; i < reservationIds.Length; i++)
-            {
-                if (reservationRepository.CheckInReservation(reservationIds[i]))
-                {
-                    roomRepository.UpdateRoomStatus(roomIds[i], "Occupied");
-                }
-                else
-                {
-                    allSuccess = false;
-                }
-            }
-            return allSuccess;
+            request.PaymentMode = payment.PaymentMode;
+            request.AmountPaid = payment.AmountPaid;
+            request.ReferenceNo = payment.ReferenceNo;
+
+            result = reservationRepository.CreateBooking(request);
+            result.ReceiptFilePath = billingController.SaveReceiptFile(result.ReservationId);
+            message = $"Reservation {result.ReservationCode} confirmed.";
+            return true;
         }
 
-        public int CreateWalkInBooking(ReservationModel reservation)
+        public bool CreateWalkIn(BookingRequestModel request, out BookingResultModel? result, out string message)
         {
-            if (reservation == null || reservation.GuestId <= 0 || reservation.RoomId <= 0 || reservation.Adults < 1)
+            result = null;
+
+            if (request == null || request.GuestId <= 0)
             {
-                return 0;
+                message = "Please select or register a guest first.";
+                return false;
             }
 
-            reservation.Status = "Occupied";
-            reservation.AmountPaid = 0.00m;
-
-            int newReservationId = reservationRepository.CreateReservation(reservation);
-            if (newReservationId > 0)
+            if (request.SelectedRooms == null || request.SelectedRooms.Count == 0 || request.SelectedRooms.Count > MaxRoomsPerBooking)
             {
-                reservationRepository.SetActualCheckInToScheduled(newReservationId);
-                roomRepository.UpdateRoomStatus(reservation.RoomId, "Occupied");
+                message = "Please select between 1 and 4 rooms.";
+                return false;
             }
 
-            return newReservationId;
+            request.CheckInDate = DateTime.Today;
+            if (request.CheckOutDate.Date <= DateTime.Today)
+            {
+                message = "Check-Out Date must be at least 1 night after today.";
+                return false;
+            }
+
+            request.DiscountType = NormalizeDiscountType(request.DiscountType);
+            BookingQuoteModel quote = CalculateQuote(request.SelectedRooms, DateTime.Today, request.CheckOutDate, request.RollawayCount, request.DiscountType);
+            PaymentInputModel payment = new PaymentInputModel
+            {
+                PaymentMode = request.PaymentMode,
+                AmountDue = quote.GrossTotal,
+                AmountPaid = request.AmountPaid,
+                ReferenceNo = request.ReferenceNo
+            };
+
+            if (!ValidatePayment(payment, quote.GrossTotal, out message))
+            {
+                return false;
+            }
+
+            request.PaymentMode = payment.PaymentMode;
+            request.AmountPaid = payment.AmountPaid;
+            request.ReferenceNo = payment.ReferenceNo;
+
+            result = reservationRepository.CreateWalkIn(request);
+            result.ReceiptFilePath = billingController.SaveReceiptFile(result.ReservationId);
+            message = $"Walk-In Check-In {result.ReservationCode} completed.";
+            return true;
+        }
+
+        public List<ArrivingGuestRowModel> GetArrivingGuests(string dateFilter, string keyword = "")
+        {
+            return reservationRepository.GetArrivingGuests(dateFilter, (keyword ?? string.Empty).Trim());
+        }
+
+        public bool CheckInArrivingGuest(int reservationId, int? rollawayCount, decimal balanceDue, PaymentInputModel payment, out string receiptPath, out string message)
+        {
+            receiptPath = string.Empty;
+
+            if (reservationId <= 0)
+            {
+                message = "Please select an arriving reservation.";
+                return false;
+            }
+
+            if (!ValidatePayment(payment, balanceDue, out message))
+            {
+                return false;
+            }
+
+            bool ok = reservationRepository.CheckInGuest(reservationId, rollawayCount, payment);
+            if (!ok)
+            {
+                message = "Failed to check in guest.";
+                return false;
+            }
+
+            receiptPath = billingController.SaveReceiptFile(reservationId);
+            message = "Guest checked in successfully.";
+            return true;
+        }
+
+        public bool CancelReservation(int reservationId, out string message)
+        {
+            if (reservationId <= 0)
+            {
+                message = "Please select a confirmed reservation to cancel.";
+                return false;
+            }
+
+            bool ok = reservationRepository.CancelReservation(reservationId);
+            message = ok ? "Reservation cancelled and reserved room(s) released." : "Failed to cancel reservation.";
+            return ok;
         }
     }
 }

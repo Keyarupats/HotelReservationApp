@@ -1,195 +1,294 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using Model;
 
 namespace HotelReservation.BusinessLogic.Repository
 {
     public class RoomRepository
     {
-        private string connectionString;
+        private readonly string connectionString;
 
         public RoomRepository()
         {
             connectionString = DatabaseConfig.ConnectionString;
         }
 
-        public List<RoomModel> GetAllRooms(string typeFilter)
+        public List<RoomTypeModel> GetRoomTypes()
         {
-            List<RoomModel> list = new List<RoomModel>();
+            List<RoomTypeModel> list = new List<RoomTypeModel>();
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetRoomTypes", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
             {
-                using (SqlCommand cmd = new SqlCommand("spGetAllRooms", conn))
+                list.Add(new RoomTypeModel
                 {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("@TypeNameFilter", string.IsNullOrEmpty(typeFilter) ? "ALL" : typeFilter);
-
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            RoomModel room = new RoomModel();
-                            room.RoomId = Convert.ToInt32(reader["RoomId"]);
-                            room.RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]);
-                            room.TypeName = reader["TypeName"].ToString();
-                            room.RatePerAdult = Convert.ToDecimal(reader["RatePerAdult"]);
-                            room.BedCount = Convert.ToInt32(reader["BedCount"]);
-                            room.MaxAdults = Convert.ToInt32(reader["MaxAdults"]);
-                            room.MaxChildren = Convert.ToInt32(reader["MaxChildren"]);
-                            room.Status = reader["Status"].ToString();
-                            list.Add(room);
-                        }
-                    }
-                }
+                    RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
+                    TypeName = reader["TypeName"].ToString() ?? string.Empty,
+                    Rate2Pax = Convert.ToDecimal(reader["Rate2Pax"]),
+                    Rate4Pax = Convert.ToDecimal(reader["Rate4Pax"]),
+                    Rate6Pax = Convert.ToDecimal(reader["Rate6Pax"]),
+                    OverstayRatePer30Min = Convert.ToDecimal(reader["OverstayRatePer30Min"])
+                });
             }
+
             return list;
         }
 
-        public bool UpdateRoomStatus(int roomId, string status)
+        public bool UpdateTierRates(RoomTypeModel tier)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            {
-                using (SqlCommand cmd = new SqlCommand("spUpdateRoomStatus", conn))
-                {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("@RoomId", roomId);
-                    cmd.Parameters.AddWithValue("@Status", status);
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spUpdateTierRates", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@RoomTypeId", tier.RoomTypeId);
+            cmd.Parameters.AddWithValue("@Rate2Pax", tier.Rate2Pax);
+            cmd.Parameters.AddWithValue("@Rate4Pax", tier.Rate4Pax);
+            cmd.Parameters.AddWithValue("@Rate6Pax", tier.Rate6Pax);
+            cmd.Parameters.AddWithValue("@OverstayRatePer30Min", tier.OverstayRatePer30Min);
 
-                    conn.Open();
-                    int rows = cmd.ExecuteNonQuery();
-                    if (rows > 0)
-                    {
-                        return true;
-                    }
-                    return false;
-                }
-            }
+            conn.Open();
+            object? result = cmd.ExecuteScalar();
+            return result != null && Convert.ToInt32(result) > 0;
         }
 
-        public List<RoomModel> GetAvailableRooms(DateTime checkIn, DateTime checkOut, int adults, int children)
+        public List<AmenityModel> GetAmenitiesByTier(int? tierId = null)
         {
-            List<RoomModel> list = new List<RoomModel>();
+            List<AmenityModel> list = new List<AmenityModel>();
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetAllAmenities", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@TierId", tierId.HasValue ? tierId.Value : DBNull.Value);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
             {
-                using (SqlCommand cmd = new SqlCommand("spGetAvailableRooms", conn))
+                list.Add(new AmenityModel
                 {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("@CheckIn", checkIn);
-                    cmd.Parameters.AddWithValue("@CheckOut", checkOut);
-                    cmd.Parameters.AddWithValue("@Adults", adults);
-                    cmd.Parameters.AddWithValue("@Children", children);
-
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            RoomModel room = new RoomModel();
-                            room.RoomId = Convert.ToInt32(reader["RoomId"]);
-                            room.TypeName = reader["TypeName"].ToString();
-                            room.RatePerAdult = Convert.ToDecimal(reader["RatePerAdult"]);
-                            room.BedCount = Convert.ToInt32(reader["BedCount"]);
-                            room.MaxAdults = Convert.ToInt32(reader["MaxAdults"]);
-                            room.MaxChildren = Convert.ToInt32(reader["MaxChildren"]);
-                            room.Status = reader["Status"].ToString();
-                            list.Add(room);
-                        }
-                    }
-                }
+                    AmenityId = Convert.ToInt32(reader["AmenityId"]),
+                    Name = reader["Name"].ToString() ?? string.Empty,
+                    TierId = Convert.ToInt32(reader["TierId"])
+                });
             }
+
             return list;
         }
 
-        public decimal GetTierRate(string typeName)
+        public List<TierAvailabilityModel> GetTierAvailability(DateTime checkInDate, DateTime checkOutDate)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            {
-                string query = "SELECT RatePerAdult FROM tblRoomTypes WHERE TypeName = @TypeName";
-                using (SqlCommand cmd = new SqlCommand(query, conn))
-                {
-                    cmd.Parameters.AddWithValue("@TypeName", typeName);
+            List<TierAvailabilityModel> list = new List<TierAvailabilityModel>();
 
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    if (result != null && result != DBNull.Value)
-                    {
-                        return Convert.ToDecimal(result);
-                    }
-                    return 0.00m;
-                }
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetTierAvailability", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.Add("@CheckInDate", SqlDbType.Date).Value = checkInDate.Date;
+            cmd.Parameters.Add("@CheckOutDate", SqlDbType.Date).Value = checkOutDate.Date;
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new TierAvailabilityModel
+                {
+                    RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
+                    TypeName = reader["TypeName"].ToString() ?? string.Empty,
+                    Rate2Pax = Convert.ToDecimal(reader["Rate2Pax"]),
+                    Rate4Pax = Convert.ToDecimal(reader["Rate4Pax"]),
+                    Rate6Pax = Convert.ToDecimal(reader["Rate6Pax"]),
+                    OverstayRatePer30Min = Convert.ToDecimal(reader["OverstayRatePer30Min"]),
+                    TotalRooms = Convert.ToInt32(reader["TotalRooms"]),
+                    AvailableRooms = Convert.ToInt32(reader["AvailableRooms"])
+                });
             }
+
+            return list;
         }
 
-        public bool UpdateTierRate(string typeName, decimal newRate)
+        public List<RoomModel> GetAvailableRoomsByTier(int roomTypeId, DateTime checkInDate, DateTime checkOutDate)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            List<RoomModel> list = new List<RoomModel>();
+
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetAvailableRoomsByTier", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@RoomTypeId", roomTypeId);
+            cmd.Parameters.Add("@CheckInDate", SqlDbType.Date).Value = checkInDate.Date;
+            cmd.Parameters.Add("@CheckOutDate", SqlDbType.Date).Value = checkOutDate.Date;
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
             {
-                string query = @"
-            UPDATE rt
-            SET rt.RatePerAdult = @NewRate
-            FROM tblRoomTypes rt
-            WHERE rt.TypeName = @TypeName
-              AND EXISTS (
-                  SELECT 1 
-                  FROM tblRooms r 
-                  WHERE r.RoomTypeId = rt.RoomTypeId 
-                    AND r.Status = 'Available'
-              );";
-
-                using (SqlCommand cmd = new SqlCommand(query, conn))
+                list.Add(new RoomModel
                 {
-                    cmd.Parameters.Add("@TypeName", SqlDbType.NVarChar, 30).Value = typeName.Trim();
-                    SqlParameter rateParam = cmd.Parameters.Add("@NewRate", SqlDbType.Decimal);
-                    rateParam.Precision = 10;
-                    rateParam.Scale = 2;
-                    rateParam.Value = newRate;
-
-                    conn.Open();
-                    int rowsAffected = cmd.ExecuteNonQuery();
-                    return rowsAffected > 0;
-                }
+                    RoomId = Convert.ToInt32(reader["RoomId"]),
+                    RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
+                    TypeName = reader["TypeName"].ToString() ?? string.Empty,
+                    BedCount = Convert.ToInt32(reader["BedCount"]),
+                    Rate2Pax = Convert.ToDecimal(reader["Rate2Pax"]),
+                    Rate4Pax = Convert.ToDecimal(reader["Rate4Pax"]),
+                    Rate6Pax = Convert.ToDecimal(reader["Rate6Pax"]),
+                    OverstayRatePer30Min = Convert.ToDecimal(reader["OverstayRatePer30Min"]),
+                    Status = "Available"
+                });
             }
+
+            return list;
         }
 
-        public List<RoomModel> GetRoomsByDateRange(DateTime endDate)
+        public List<RoomModel> GetWalkInRooms(DateTime? checkOutDate = null)
         {
-            List<RoomModel> rooms = new List<RoomModel>();
+            List<RoomModel> list = new List<RoomModel>();
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetWalkInRooms", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.Add("@CheckOutDate", SqlDbType.Date).Value = checkOutDate.HasValue ? checkOutDate.Value.Date : DBNull.Value;
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
             {
-                using (SqlCommand cmd = new SqlCommand("spGetRoomsByDateRange", conn))
+                list.Add(new RoomModel
                 {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.Add("@EndDate", SqlDbType.Date).Value = endDate.Date;
-
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            rooms.Add(new RoomModel
-                            {
-                                RoomId = Convert.ToInt32(reader["RoomId"]),
-                                RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
-                                TypeName = reader["TypeName"].ToString(),
-                                RatePerAdult = Convert.ToDecimal(reader["RatePerAdult"]),
-                                OverstayRatePerHour = Convert.ToDecimal(reader["OverstayRatePerHour"]),
-                                StayHours = Convert.ToInt32(reader["StayHours"]),
-                                BedCount = Convert.ToInt32(reader["BedCount"]),
-                                MaxAdults = Convert.ToInt32(reader["MaxAdults"]),
-                                MaxChildren = Convert.ToInt32(reader["MaxChildren"]),
-                                Status = reader["EffectiveStatus"].ToString()
-                            });
-                        }
-                    }
-                }
+                    RoomId = Convert.ToInt32(reader["RoomId"]),
+                    RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
+                    TypeName = reader["TypeName"].ToString() ?? string.Empty,
+                    BedCount = Convert.ToInt32(reader["BedCount"]),
+                    Rate2Pax = Convert.ToDecimal(reader["Rate2Pax"]),
+                    Rate4Pax = Convert.ToDecimal(reader["Rate4Pax"]),
+                    Rate6Pax = Convert.ToDecimal(reader["Rate6Pax"]),
+                    OverstayRatePer30Min = Convert.ToDecimal(reader["OverstayRatePer30Min"]),
+                    Status = "Available"
+                });
             }
 
-            return rooms;
+            return list;
+        }
+
+        public List<RoomModel> GetAllRooms(string typeNameFilter = "ALL")
+        {
+            List<RoomModel> list = new List<RoomModel>();
+
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetAllRooms", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@TypeNameFilter", string.IsNullOrWhiteSpace(typeNameFilter) ? "ALL" : typeNameFilter);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new RoomModel
+                {
+                    RoomId = Convert.ToInt32(reader["RoomId"]),
+                    RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
+                    TypeName = reader["TypeName"].ToString() ?? string.Empty,
+                    BedCount = Convert.ToInt32(reader["BedCount"]),
+                    Rate2Pax = Convert.ToDecimal(reader["Rate2Pax"]),
+                    Rate4Pax = Convert.ToDecimal(reader["Rate4Pax"]),
+                    Rate6Pax = Convert.ToDecimal(reader["Rate6Pax"]),
+                    OverstayRatePer30Min = Convert.ToDecimal(reader["OverstayRatePer30Min"]),
+                    Status = reader["Status"].ToString() ?? "Available"
+                });
+            }
+
+            return list;
+        }
+
+        public List<RoomModel> GetRoomStatusByDate(DateTime statusDate, string typeNameFilter = "ALL", string statusFilter = "ALL")
+        {
+            List<RoomModel> list = new List<RoomModel>();
+
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetRoomStatusByDate", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.Add("@StatusDate", SqlDbType.Date).Value = statusDate.Date;
+            cmd.Parameters.AddWithValue("@TypeNameFilter", string.IsNullOrWhiteSpace(typeNameFilter) ? "ALL" : typeNameFilter);
+            cmd.Parameters.AddWithValue("@StatusFilter", string.IsNullOrWhiteSpace(statusFilter) ? "ALL" : statusFilter);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new RoomModel
+                {
+                    RoomId = Convert.ToInt32(reader["RoomId"]),
+                    RoomTypeId = Convert.ToInt32(reader["RoomTypeId"]),
+                    TypeName = reader["TypeName"].ToString() ?? string.Empty,
+                    BedCount = Convert.ToInt32(reader["BedCount"]),
+                    Rate2Pax = Convert.ToDecimal(reader["Rate2Pax"]),
+                    Rate4Pax = Convert.ToDecimal(reader["Rate4Pax"]),
+                    Rate6Pax = Convert.ToDecimal(reader["Rate6Pax"]),
+                    OverstayRatePer30Min = Convert.ToDecimal(reader["OverstayRatePer30Min"]),
+                    ReservationId = reader["ReservationId"] == DBNull.Value ? null : Convert.ToInt32(reader["ReservationId"]),
+                    GuestName = reader["GuestName"] == DBNull.Value ? string.Empty : reader["GuestName"].ToString() ?? string.Empty,
+                    Status = reader["EffectiveStatus"].ToString() ?? "Available"
+                });
+            }
+
+            return list;
+        }
+
+        public RoomGuestInfoModel? GetRoomGuestInfo(int roomId, DateTime statusDate)
+        {
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetRoomGuestInfo", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@RoomId", roomId);
+            cmd.Parameters.Add("@StatusDate", SqlDbType.Date).Value = statusDate.Date;
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            if (reader.Read())
+            {
+                return new RoomGuestInfoModel
+                {
+                    ReservationId = Convert.ToInt32(reader["ReservationId"]),
+                    ReservationCode = reader["ReservationCode"].ToString() ?? string.Empty,
+                    GuestFullName = reader["GuestFullName"].ToString() ?? string.Empty,
+                    ContactNo = reader["ContactNo"].ToString() ?? string.Empty,
+                    Email = reader["Email"].ToString() ?? string.Empty,
+                    IDType = reader["IDType"].ToString() ?? string.Empty,
+                    IDNum = reader["IDNum"].ToString() ?? string.Empty,
+                    Status = reader["Status"].ToString() ?? string.Empty,
+                    CheckInDate = Convert.ToDateTime(reader["CheckInDate"]),
+                    CheckOutDate = Convert.ToDateTime(reader["CheckOutDate"]),
+                    Nights = Convert.ToInt32(reader["Nights"]),
+                    Adults = Convert.ToInt32(reader["Adults"]),
+                    Children = Convert.ToInt32(reader["Children"]),
+                    RoomId = Convert.ToInt32(reader["RoomId"]),
+                    PaxCount = Convert.ToInt32(reader["PaxCount"]),
+                    RatePerNight = Convert.ToDecimal(reader["RatePerNight"]),
+                    RoomsBooked = reader["RoomsBooked"].ToString() ?? string.Empty,
+                    RollawayCount = Convert.ToInt32(reader["RollawayCount"]),
+                    GrossTotal = Convert.ToDecimal(reader["GrossTotal"]),
+                    TotalPaid = Convert.ToDecimal(reader["TotalPaid"]),
+                    BalanceDue = Convert.ToDecimal(reader["BalanceDue"]),
+                    ActualCheckInDateTime = reader["ActualCheckInDateTime"] == DBNull.Value ? null : Convert.ToDateTime(reader["ActualCheckInDateTime"])
+                };
+            }
+
+            return null;
+        }
+
+        public bool UpdateRoomStatus(int roomId, string newStatus)
+        {
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spUpdateRoomStatus", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@RoomId", roomId);
+            cmd.Parameters.AddWithValue("@Status", newStatus);
+
+            conn.Open();
+            return cmd.ExecuteNonQuery() > 0;
         }
     }
 }

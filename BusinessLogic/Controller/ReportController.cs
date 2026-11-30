@@ -1,4 +1,4 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using System.Linq;
 using HotelReservation.BusinessLogic.Repository;
 using Model;
@@ -14,23 +14,30 @@ namespace HotelReservation.BusinessLogic.Controller
             reportRepository = new ReportRepository();
         }
 
-        public ReportSummaryModel GetReportSummary(DateTime startDate, DateTime endDate)
+        public RevenueReportSummary GetRevenueReport(int year, int? month, string tier = "ALL")
         {
-            if (startDate.Date > endDate.Date)
+            List<RevenueReportRow> rows = reportRepository.GetRevenueReport(year, month, tier);
+            return new RevenueReportSummary
             {
-                throw new ArgumentException("Start Date must be on or before End Date.");
-            }
-
-            var breakdown = reportRepository.GetRevenueAndStaysByRoomType(startDate.Date, endDate.Date);
-            decimal occupancy = reportRepository.GetOccupancyRate(startDate.Date, endDate.Date);
-
-            return new ReportSummaryModel
-            {
-                BreakdownByRoomType = breakdown,
-                CompletedStays = breakdown.Sum(r => r.StaysCompleted),
-                TotalRevenue = breakdown.Sum(r => r.TotalGeneratedRevenue),
-                OccupancyRate = occupancy
+                Rows = rows,
+                TotalRevenue = rows.Sum(r => r.Revenue),
+                TotalGuestCount = rows.Select(r => r.GuestId).Distinct().Count()
             };
+        }
+
+        public List<OccupancyReportRow> GetOccupancyReport(int year, int? month, string tier = "ALL")
+        {
+            return reportRepository.GetOccupancyReport(year, month, tier);
+        }
+
+        public List<GuestReportRow> GetGuestReport(int year, int? month, string tier = "ALL")
+        {
+            return reportRepository.GetGuestReport(year, month, tier);
+        }
+
+        public List<ReservationReportRow> GetReservationReport(int year, int? month, string tier = "ALL")
+        {
+            return reportRepository.GetReservationReport(year, month, tier);
         }
     }
 }

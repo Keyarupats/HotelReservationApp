@@ -5,25 +5,21 @@ namespace HotelReservation.BusinessLogic.Controller
 {
     public class UserController
     {
-        private UserRepository userRepository;
+        private readonly UserRepository userRepository;
 
         public UserController()
         {
             userRepository = new UserRepository();
         }
 
-        public UserModel Authenticate(string username, string password, string selectedRole)
+        public UserModel? Authenticate(string username, string password)
         {
-            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(selectedRole))
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
                 return null;
             }
 
-            string cleanUsername = username.Trim();
-            string cleanPassword = password.Trim();
-            string cleanRole = selectedRole.Trim();
-
-            UserModel user = userRepository.AuthenticateUser(cleanUsername, cleanPassword, cleanRole);
+            UserModel? user = userRepository.AuthenticateUser(username.Trim(), password.Trim());
 
             if (user != null)
             {
