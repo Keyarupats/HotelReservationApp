@@ -1,346 +1,122 @@
-﻿using System;
+﻿using HotelReservation.BusinessLogic.Controller;
+using Model;
+using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
-using HotelReservation.BusinessLogic.Controller;
-using Model;
+using UI.Dialogs;
+using UI.Dialogs.Billing;
+using UI.Helpers;
 
 namespace UI.Controls
 {
     public partial class BillingUserControl : UserControl
     {
-        private readonly BillingController billingController = new BillingController();
-
-        private DataTable foodTable;
-        private ActiveStayBillingModel currentStay;
-        private decimal roomCharge;
-        private decimal overstayCharge;
-        private decimal foodCharge;
-        private decimal grandTotal;
+        private readonly BillingController billingController;
+        private List<TodayCheckOutRowModel> checkOutRows = new List<TodayCheckOutRowModel>();
 
         public BillingUserControl()
         {
             InitializeComponent();
-            BuildFoodTable();
-            StyleGrid(dgvFoodOrders);
+            billingController = new BillingController();
+            ModernUiHelper.StyleDataGridView(dgvCheckOuts);
         }
 
         private void BillingUserControl_Load(object sender, EventArgs e)
         {
-            if (DesignMode) return;
             RefreshBillingData();
         }
 
         public void RefreshBillingData()
         {
-            LoadFoodMenu();
-            LoadActiveStays();
-        }
-
-        private void LoadActiveStays()
-        {
             try
             {
-                List<ActiveStayBillingModel> stays = billingController.GetActiveOccupiedStays();
-                cmbActiveStay.DataSource = null;
-                cmbActiveStay.DataSource = stays;
-                cmbActiveStay.SelectedIndex = stays.Count > 0 ? 0 : -1;
+                string keyword = txtSearch.Text.Trim();
+                checkOutRows = billingController.GetTodayCheckOuts(keyword);
 
-                if (stays.Count == 0)
+                dgvCheckOuts.Rows.Clear();
+                foreach (TodayCheckOutRowModel r in checkOutRows)
                 {
-                    ClearStayFields();
+                    string checkOutText = r.CheckOutDate.Date == DateTime.Today
+                        ? "Today"
+                        : r.CheckOutDate.ToString("MM/dd/yyyy");
+
+                    int idx = dgvCheckOuts.Rows.Add(
+                        r.GuestFullName,
+                        r.ContactNo,
+                        r.Rooms,
+                        r.CheckInDate.ToString("MM/dd/yyyy"),
+                        checkOutText,
+                        $"₱{r.FoodTotal:#,##0.00}",
+                        $"₱{r.GrossTotal:#,##0.00}");
+
+                    dgvCheckOuts.Rows[idx].Tag = r;
                 }
+
+                dgvCheckOuts.ClearSelection();
+                UpdateCheckOutButtonState();
             }
             catch (Exception ex)
             {
-                lblErrorMessage.Text = "Error loading occupied stays: " + ex.Message;
+                MessageBox.Show("Error loading check-out stays: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void LoadFoodMenu()
+        private void txtSearch_TextChanged(object sender, EventArgs e)
         {
-            try
-            {
-                List<MenuItemModel> menu = billingController.GetAvailableMenuItems();
-                cmbFoodItem.DataSource = null;
-                cmbFoodItem.DataSource = menu;
-                cmbFoodItem.SelectedIndex = menu.Count > 0 ? 0 : -1;
-            }
-            catch (Exception ex)
-            {
-                lblErrorMessage.Text = "Error loading menu items: " + ex.Message;
-            }
+            RefreshBillingData();
         }
 
-        private void ClearStayFields()
+        private void dgvCheckOuts_SelectionChanged(object sender, EventArgs e)
         {
-            currentStay = null;
-            txtGuestName.Clear();
-            txtRoom.Clear();
-            txtAdults.Clear();
-            txtChildren.Clear();
-            txtCheckIn.Clear();
-            txtExpectedCheckOut.Clear();
-            txtNow.Clear();
-            nudOverstayHours.Value = 0;
-            UpdateTimePastDisplay();
-            foodTable.Rows.Clear();
-            RecalculateTotals();
+            UpdateCheckOutButtonState();
         }
 
-        private void cmbActiveStay_SelectedIndexChanged(object sender, EventArgs e)
+        private TodayCheckOutRowModel? GetSelectedRow()
         {
-            currentStay = cmbActiveStay.SelectedItem as ActiveStayBillingModel;
-            lblErrorMessage.Text = "";
-            foodTable.Rows.Clear();
-
-            if (currentStay == null)
-            {
-                ClearStayFields();
-                return;
-            }
-
-            txtGuestName.Text = currentStay.GuestName;
-            txtRoom.Text = currentStay.RoomDisplay;
-            txtAdults.Text = currentStay.Adults.ToString();
-            txtChildren.Text = currentStay.Children.ToString();
-            txtCheckIn.Text = currentStay.CheckIn.ToString("MMM dd, yyyy  hh:mm tt");
-            txtExpectedCheckOut.Text = currentStay.ExpectedCheckOut.ToString("MMM dd, yyyy  hh:mm tt");
-            txtNow.Text = DateTime.Now.ToString("MMM dd, yyyy  hh:mm tt");
-
-            // Default to 0 ("On-Time" in green) until front desk increments nudOverstayHours
-            nudOverstayHours.Value = 0;
-            UpdateTimePastDisplay();
-
-            RecalculateTotals();
+            if (dgvCheckOuts.SelectedRows.Count == 0) return null;
+            return dgvCheckOuts.SelectedRows[0].Tag as TodayCheckOutRowModel;
         }
 
-        private void nudOverstayHours_ValueChanged(object sender, EventArgs e)
+        private void UpdateCheckOutButtonState()
         {
-            UpdateTimePastDisplay();
-            RecalculateTotals();
-        }
+            TodayCheckOutRowModel? row = GetSelectedRow();
+            bool hasSelection = row != null;
 
-        private void UpdateTimePastDisplay()
-        {
-            int steps = (int)nudOverstayHours.Value;
+            btnCheckOut.Enabled = hasSelection;
+            btnCheckOut.BackColor = hasSelection ? Color.FromArgb(40, 167, 69) : Color.FromArgb(148, 163, 184);
 
-            if (steps <= 0)
+            if (row == null)
             {
-                txtTimePast.Text = "On-Time";
-                txtTimePast.ForeColor = Color.Green;
-                return;
+                lblStatusNote.Text = "Select a checked-in guest to settle add-ons and complete check-out.";
             }
-
-            int totalMinutes = steps * 30;
-            int hours = totalMinutes / 60;
-            int mins = totalMinutes % 60;
-
-            if (hours == 0)
+            else if (row.CheckOutDate.Date > DateTime.Today)
             {
-                txtTimePast.Text = $"{mins} Mins";
+                lblStatusNote.Text = $"Early Check-Out selected (scheduled {row.CheckOutDate:MM/dd/yyyy}).";
             }
-            else if (mins == 0)
+            else if (row.CheckOutDate.Date < DateTime.Today)
             {
-                txtTimePast.Text = hours == 1 ? "1 Hour" : $"{hours} Hours";
+                lblStatusNote.Text = $"Overdue Check-Out selected (scheduled {row.CheckOutDate:MM/dd/yyyy}) — add overstay charges if applicable.";
             }
             else
             {
-                string hourText = hours == 1 ? "1 Hour" : $"{hours} Hours";
-                txtTimePast.Text = $"{hourText} {mins} Mins";
-            }
-
-            txtTimePast.ForeColor = Color.Red;
-        }
-
-        private void btnAddFood_Click(object sender, EventArgs e)
-        {
-            lblErrorMessage.Text = "";
-            MenuItemModel item = cmbFoodItem.SelectedItem as MenuItemModel;
-
-            if (currentStay == null)
-            {
-                lblErrorMessage.Text = "Select an active stay first.";
-                return;
-            }
-            if (item == null)
-            {
-                lblErrorMessage.Text = "Select a food or service item to add.";
-                return;
-            }
-
-            int qty = (int)nudFoodQty.Value;
-
-            foreach (DataRow row in foodTable.Rows)
-            {
-                if (Convert.ToInt32(row["MenuItemId"]) == item.MenuItemId)
-                {
-                    int newQty = Convert.ToInt32(row["Qty"]) + qty;
-                    row["Qty"] = newQty;
-                    row["Amount"] = newQty * item.UnitPrice;
-                    RecalculateTotals();
-                    return;
-                }
-            }
-
-            foodTable.Rows.Add(item.MenuItemId, item.ItemName, qty, item.UnitPrice, qty * item.UnitPrice);
-            RecalculateTotals();
-        }
-
-        private void btnRemoveFood_Click(object sender, EventArgs e)
-        {
-            lblErrorMessage.Text = "";
-
-            if (dgvFoodOrders.CurrentRow == null)
-            {
-                lblErrorMessage.Text = "Select an item row to remove.";
-                return;
-            }
-
-            if (dgvFoodOrders.CurrentRow.DataBoundItem is DataRowView view)
-            {
-                foodTable.Rows.Remove(view.Row);
-                RecalculateTotals();
+                lblStatusNote.Text = "Guest is scheduled for Check-Out Today.";
             }
         }
 
-        private void btnProceedToPayment_Click(object sender, EventArgs e)
+        private void btnCheckOut_Click(object sender, EventArgs e)
         {
-            lblErrorMessage.Text = "";
+            TodayCheckOutRowModel? row = GetSelectedRow();
+            if (row == null) return;
 
-            if (currentStay == null)
+            using (CheckOutAddOnsDialog dlg = new CheckOutAddOnsDialog(row))
             {
-                lblErrorMessage.Text = "Please select an active stay first.";
-                return;
-            }
-
-            var orders = new List<FoodOrderItemModel>();
-            foreach (DataRow row in foodTable.Rows)
-            {
-                orders.Add(new FoodOrderItemModel
+                if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
-                    MenuItemId = Convert.ToInt32(row["MenuItemId"]),
-                    ItemName = row["Item"].ToString(),
-                    Quantity = Convert.ToInt32(row["Qty"]),
-                    UnitPrice = Convert.ToDecimal(row["Price"])
-                });
-            }
-
-            var settlement = new CheckoutSettlementModel
-            {
-                PrimaryReservationId = currentStay.PrimaryReservationId,
-                ReservationIds = new List<int>(currentStay.ReservationIds),
-                GuestName = currentStay.GuestName,
-                RoomDisplay = currentStay.RoomDisplay,
-                CheckInText = txtCheckIn.Text,
-                CheckOutText = txtNow.Text,
-                GuestsText = $"{currentStay.Adults} adult(s), {currentStay.Children} child(ren)",
-                RoomCharge = roomCharge,
-                OverstayCharge = overstayCharge,
-                FoodCharge = foodCharge,
-                FoodOrders = orders
-            };
-
-            Control container = this.Parent;
-            if (container != null)
-            {
-                PaymentUserControl paymentUc = new PaymentUserControl();
-                paymentUc.Dock = DockStyle.Fill;
-                paymentUc.LoadSettlement(settlement);
-
-                paymentUc.BackToBillRequested += (s, args) =>
-                {
-                    container.Controls.Remove(paymentUc);
-                    paymentUc.Dispose();
-                    this.Visible = true;
-                    this.BringToFront();
-                };
-
-                paymentUc.CheckoutCompleted += (s, args) =>
-                {
-                    container.Controls.Remove(paymentUc);
-                    paymentUc.Dispose();
-                    this.Visible = true;
-                    this.BringToFront();
+                    ReceiptPreviewDialog.ShowForReservation(this, row.ReservationId, $"Final Check-Out Receipt — {row.GuestFullName}");
                     RefreshBillingData();
-                };
-
-                this.Visible = false;
-                container.Controls.Add(paymentUc);
-                paymentUc.BringToFront();
+                }
             }
-        }
-
-        private void RecalculateTotals()
-        {
-            roomCharge = 0m;
-            overstayCharge = 0m;
-            foodCharge = 0m;
-
-            if (currentStay != null)
-            {
-                roomCharge = currentStay.RoomChargeTotal;
-                int hours = (int)nudOverstayHours.Value;
-                overstayCharge = billingController.CalculateOverstayCharge(currentStay, hours);
-
-                lblRoomChargeDesc.Text = $"Room Charge  ({currentStay.RateBreakdownLabel})";
-                lblOverstayDesc.Text = $"Overstay  ({hours} h × {currentStay.OverstayBreakdownLabel})";
-            }
-            else
-            {
-                lblRoomChargeDesc.Text = "Room Charge";
-                lblOverstayDesc.Text = "Overstay";
-            }
-
-            foreach (DataRow row in foodTable.Rows)
-            {
-                foodCharge += Convert.ToDecimal(row["Amount"]);
-            }
-
-            decimal subTotal = roomCharge + overstayCharge + foodCharge;
-            decimal vat = Math.Round(subTotal * 0.12m, 2);
-            grandTotal = subTotal + vat;
-
-            lblRoomChargeValue.Text = Peso(roomCharge);
-            lblOverstayValue.Text = Peso(overstayCharge);
-            lblFoodValue.Text = Peso(foodCharge);
-            lblSubtotalValue.Text = Peso(subTotal);
-            lblVatValue.Text = Peso(vat);
-            lblGrandTotalValue.Text = Peso(grandTotal);
-        }
-
-        private void BuildFoodTable()
-        {
-            foodTable = new DataTable();
-            foodTable.Columns.Add("MenuItemId", typeof(int));
-            foodTable.Columns.Add("Item", typeof(string));
-            foodTable.Columns.Add("Qty", typeof(int));
-            foodTable.Columns.Add("Price", typeof(decimal));
-            foodTable.Columns.Add("Amount", typeof(decimal));
-
-            dgvFoodOrders.DataSource = foodTable;
-            dgvFoodOrders.Columns["MenuItemId"].Visible = false;
-            dgvFoodOrders.Columns["Price"].DefaultCellStyle.Format = "₱#,##0.00";
-            dgvFoodOrders.Columns["Amount"].DefaultCellStyle.Format = "₱#,##0.00";
-            dgvFoodOrders.Columns["Price"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            dgvFoodOrders.Columns["Amount"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-        }
-
-        private static string Peso(decimal value) => "₱" + value.ToString("N2");
-
-        private static void StyleGrid(DataGridView grid)
-        {
-            grid.EnableHeadersVisualStyles = false;
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(44, 62, 80);
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
-            grid.ColumnHeadersHeight = 36;
-            grid.DefaultCellStyle.Font = new Font("Segoe UI", 10F);
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
-            grid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(44, 62, 80);
-            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-            grid.RowTemplate.Height = 32;
         }
     }
 }

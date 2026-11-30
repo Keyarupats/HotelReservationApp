@@ -25,6 +25,10 @@ namespace UI
         {
             pnlLeft = new Panel();
             lblTitleLeft = new Label();
+            nudYear = new NumericUpDown();
+            nudDay = new NumericUpDown();
+            cmbMonth = new ComboBox();
+            lblDob = new Label();
             lblGuestCode = new Label();
             txtGuestCode = new TextBox();
             lblMobile = new Label();
@@ -50,6 +54,8 @@ namespace UI
             btnDelete = new Button();
             btnClear = new Button();
             pnlRight = new Panel();
+            btnRestore = new Button();
+            cmbStatusFilter = new ComboBox();
             lblTitleRight = new Label();
             txtSearch = new TextBox();
             btnSearch = new Button();
@@ -57,6 +63,8 @@ namespace UI
             chkShowDeleted = new CheckBox();
             lblTotalCount = new Label();
             pnlLeft.SuspendLayout();
+            ((ISupportInitialize)nudYear).BeginInit();
+            ((ISupportInitialize)nudDay).BeginInit();
             pnlRight.SuspendLayout();
             ((ISupportInitialize)dgvGuests).BeginInit();
             SuspendLayout();
@@ -66,6 +74,10 @@ namespace UI
             pnlLeft.BackColor = Color.White;
             pnlLeft.BorderStyle = BorderStyle.FixedSingle;
             pnlLeft.Controls.Add(lblTitleLeft);
+            pnlLeft.Controls.Add(nudYear);
+            pnlLeft.Controls.Add(nudDay);
+            pnlLeft.Controls.Add(cmbMonth);
+            pnlLeft.Controls.Add(lblDob);
             pnlLeft.Controls.Add(lblGuestCode);
             pnlLeft.Controls.Add(txtGuestCode);
             pnlLeft.Controls.Add(lblMobile);
@@ -106,6 +118,52 @@ namespace UI
             lblTitleLeft.Size = new Size(279, 37);
             lblTitleLeft.TabIndex = 0;
             lblTitleLeft.Text = "Guest Profile Details";
+            // 
+            // nudYear
+            // 
+            nudYear.Font = new Font("Segoe UI", 10.5F);
+            nudYear.Location = new Point(334, 372);
+            nudYear.Maximum = new decimal(new int[] { 2010, 0, 0, 0 });
+            nudYear.Minimum = new decimal(new int[] { 1946, 0, 0, 0 });
+            nudYear.Name = "nudYear";
+            nudYear.Size = new Size(146, 31);
+            nudYear.TabIndex = 18;
+            nudYear.Value = new decimal(new int[] { 1995, 0, 0, 0 });
+            nudYear.ValueChanged += DobPart_Changed;
+            // 
+            // nudDay
+            // 
+            nudDay.Font = new Font("Segoe UI", 10.5F);
+            nudDay.Location = new Point(236, 372);
+            nudDay.Maximum = new decimal(new int[] { 31, 0, 0, 0 });
+            nudDay.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            nudDay.Name = "nudDay";
+            nudDay.Size = new Size(85, 31);
+            nudDay.TabIndex = 17;
+            nudDay.Value = new decimal(new int[] { 1, 0, 0, 0 });
+            nudDay.ValueChanged += DobPart_Changed;
+            // 
+            // cmbMonth
+            // 
+            cmbMonth.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbMonth.Font = new Font("Segoe UI", 10.5F);
+            cmbMonth.FormattingEnabled = true;
+            cmbMonth.Location = new Point(29, 372);
+            cmbMonth.Name = "cmbMonth";
+            cmbMonth.Size = new Size(195, 31);
+            cmbMonth.TabIndex = 16;
+            cmbMonth.SelectedIndexChanged += DobPart_Changed;
+            // 
+            // lblDob
+            // 
+            lblDob.AutoSize = true;
+            lblDob.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            lblDob.ForeColor = Color.FromArgb(51, 65, 85);
+            lblDob.Location = new Point(29, 344);
+            lblDob.Name = "lblDob";
+            lblDob.Size = new Size(298, 23);
+            lblDob.TabIndex = 15;
+            lblDob.Text = "Date of Birth (Month / Day / Year) *";
             // 
             // lblGuestCode
             // 
@@ -152,7 +210,6 @@ namespace UI
             txtMobileNumber.Name = "txtMobileNumber";
             txtMobileNumber.Size = new Size(226, 32);
             txtMobileNumber.TabIndex = 4;
-            txtMobileNumber.Leave += txtMobileNumber_Leave;
             // 
             // lblFirstName
             // 
@@ -234,12 +291,13 @@ namespace UI
             // 
             // txtAge
             // 
-            txtAge.BackColor = Color.Silver;
+            txtAge.BackColor = Color.FromArgb(241, 245, 249);
             txtAge.BorderStyle = BorderStyle.FixedSingle;
-            txtAge.Font = new Font("Segoe UI", 11F);
+            txtAge.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             txtAge.Location = new Point(29, 301);
             txtAge.Margin = new Padding(3, 4, 3, 4);
             txtAge.Name = "txtAge";
+            txtAge.ReadOnly = true;
             txtAge.Size = new Size(114, 32);
             txtAge.TabIndex = 12;
             // 
@@ -270,33 +328,33 @@ namespace UI
             lblAddress.AutoSize = true;
             lblAddress.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             lblAddress.ForeColor = Color.FromArgb(51, 65, 85);
-            lblAddress.Location = new Point(29, 368);
+            lblAddress.Location = new Point(29, 414);
             lblAddress.Name = "lblAddress";
-            lblAddress.Size = new Size(263, 23);
-            lblAddress.TabIndex = 15;
-            lblAddress.Text = "Complete Residential Address *";
+            lblAddress.Size = new Size(250, 23);
+            lblAddress.TabIndex = 19;
+            lblAddress.Text = "Complete Residential Address";
             // 
             // txtAddress
             // 
             txtAddress.BackColor = Color.Silver;
             txtAddress.BorderStyle = BorderStyle.FixedSingle;
             txtAddress.Font = new Font("Segoe UI", 11F);
-            txtAddress.Location = new Point(29, 401);
+            txtAddress.Location = new Point(29, 442);
             txtAddress.Margin = new Padding(3, 4, 3, 4);
             txtAddress.Multiline = true;
             txtAddress.Name = "txtAddress";
-            txtAddress.Size = new Size(451, 79);
-            txtAddress.TabIndex = 16;
+            txtAddress.Size = new Size(451, 58);
+            txtAddress.TabIndex = 20;
             // 
             // lblIDType
             // 
             lblIDType.AutoSize = true;
             lblIDType.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             lblIDType.ForeColor = Color.FromArgb(51, 65, 85);
-            lblIDType.Location = new Point(29, 515);
+            lblIDType.Location = new Point(29, 512);
             lblIDType.Name = "lblIDType";
             lblIDType.Size = new Size(84, 23);
-            lblIDType.TabIndex = 17;
+            lblIDType.TabIndex = 21;
             lblIDType.Text = "ID Type *";
             // 
             // cmbIDType
@@ -305,22 +363,22 @@ namespace UI
             cmbIDType.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbIDType.Font = new Font("Segoe UI", 11F);
             cmbIDType.FormattingEnabled = true;
-            cmbIDType.Items.AddRange(new object[] { "Driver's License", "Passport", "National ID", "SSS ID", "GSIS ID" });
-            cmbIDType.Location = new Point(29, 548);
+            cmbIDType.Items.AddRange(new object[] { "National ID", "Driver License", "Passport", "UMID", "Postal ID" });
+            cmbIDType.Location = new Point(29, 540);
             cmbIDType.Margin = new Padding(3, 4, 3, 4);
             cmbIDType.Name = "cmbIDType";
             cmbIDType.Size = new Size(219, 33);
-            cmbIDType.TabIndex = 18;
+            cmbIDType.TabIndex = 22;
             // 
             // lblIDNum
             // 
             lblIDNum.AutoSize = true;
             lblIDNum.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             lblIDNum.ForeColor = Color.FromArgb(51, 65, 85);
-            lblIDNum.Location = new Point(254, 516);
+            lblIDNum.Location = new Point(254, 512);
             lblIDNum.Name = "lblIDNum";
             lblIDNum.Size = new Size(185, 23);
-            lblIDNum.TabIndex = 19;
+            lblIDNum.TabIndex = 23;
             lblIDNum.Text = "ID Number / Ref No *";
             // 
             // txtIDNumber
@@ -328,69 +386,77 @@ namespace UI
             txtIDNumber.BackColor = Color.Silver;
             txtIDNumber.BorderStyle = BorderStyle.FixedSingle;
             txtIDNumber.Font = new Font("Segoe UI", 11F);
-            txtIDNumber.Location = new Point(254, 549);
+            txtIDNumber.Location = new Point(254, 540);
             txtIDNumber.Margin = new Padding(3, 4, 3, 4);
             txtIDNumber.Name = "txtIDNumber";
             txtIDNumber.Size = new Size(226, 32);
-            txtIDNumber.TabIndex = 20;
+            txtIDNumber.TabIndex = 24;
             // 
             // btnSave
             // 
-            btnSave.BackColor = Color.FromArgb(34, 197, 94);
+            btnSave.BackColor = Color.FromArgb(40, 167, 69);
+            btnSave.Cursor = Cursors.Hand;
+            btnSave.FlatAppearance.BorderSize = 0;
             btnSave.FlatStyle = FlatStyle.Flat;
-            btnSave.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            btnSave.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnSave.ForeColor = Color.White;
-            btnSave.Location = new Point(50, 599);
+            btnSave.Location = new Point(29, 594);
             btnSave.Margin = new Padding(3, 4, 3, 4);
             btnSave.Name = "btnSave";
-            btnSave.Size = new Size(189, 60);
-            btnSave.TabIndex = 21;
-            btnSave.Text = "➕ Save New Guest";
+            btnSave.Size = new Size(216, 54);
+            btnSave.TabIndex = 25;
+            btnSave.Text = "Save Guest";
             btnSave.UseVisualStyleBackColor = false;
             btnSave.Click += btnSave_Click;
             // 
             // btnUpdate
             // 
-            btnUpdate.BackColor = Color.FromArgb(2, 132, 199);
+            btnUpdate.BackColor = Color.FromArgb(0, 120, 215);
+            btnUpdate.Cursor = Cursors.Hand;
+            btnUpdate.FlatAppearance.BorderSize = 0;
             btnUpdate.FlatStyle = FlatStyle.Flat;
-            btnUpdate.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            btnUpdate.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnUpdate.ForeColor = Color.White;
-            btnUpdate.Location = new Point(254, 599);
+            btnUpdate.Location = new Point(264, 594);
             btnUpdate.Margin = new Padding(3, 4, 3, 4);
             btnUpdate.Name = "btnUpdate";
-            btnUpdate.Size = new Size(189, 60);
-            btnUpdate.TabIndex = 22;
-            btnUpdate.Text = "💾 Update Profile";
+            btnUpdate.Size = new Size(216, 54);
+            btnUpdate.TabIndex = 26;
+            btnUpdate.Text = "Update Profile";
             btnUpdate.UseVisualStyleBackColor = false;
             btnUpdate.Click += btnUpdate_Click;
             // 
             // btnDelete
             // 
-            btnDelete.BackColor = Color.FromArgb(239, 68, 68);
+            btnDelete.BackColor = Color.FromArgb(220, 53, 69);
+            btnDelete.Cursor = Cursors.Hand;
+            btnDelete.FlatAppearance.BorderSize = 0;
             btnDelete.FlatStyle = FlatStyle.Flat;
-            btnDelete.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            btnDelete.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnDelete.ForeColor = Color.White;
-            btnDelete.Location = new Point(50, 679);
+            btnDelete.Location = new Point(29, 664);
             btnDelete.Margin = new Padding(3, 4, 3, 4);
             btnDelete.Name = "btnDelete";
-            btnDelete.Size = new Size(189, 60);
-            btnDelete.TabIndex = 23;
-            btnDelete.Text = "🗑 Archive (Soft Delete)";
+            btnDelete.Size = new Size(216, 54);
+            btnDelete.TabIndex = 27;
+            btnDelete.Text = "Set Offline";
             btnDelete.UseVisualStyleBackColor = false;
             btnDelete.Click += btnDelete_Click;
             // 
             // btnClear
             // 
             btnClear.BackColor = Color.FromArgb(100, 116, 139);
+            btnClear.Cursor = Cursors.Hand;
+            btnClear.FlatAppearance.BorderSize = 0;
             btnClear.FlatStyle = FlatStyle.Flat;
-            btnClear.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            btnClear.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
             btnClear.ForeColor = Color.White;
-            btnClear.Location = new Point(254, 679);
+            btnClear.Location = new Point(264, 664);
             btnClear.Margin = new Padding(3, 4, 3, 4);
             btnClear.Name = "btnClear";
-            btnClear.Size = new Size(189, 60);
-            btnClear.TabIndex = 24;
-            btnClear.Text = "↺ Clear Form";
+            btnClear.Size = new Size(216, 54);
+            btnClear.TabIndex = 28;
+            btnClear.Text = "Clear Form";
             btnClear.UseVisualStyleBackColor = false;
             btnClear.Click += btnClear_Click;
             // 
@@ -398,6 +464,8 @@ namespace UI
             // 
             pnlRight.BackColor = Color.White;
             pnlRight.BorderStyle = BorderStyle.FixedSingle;
+            pnlRight.Controls.Add(btnRestore);
+            pnlRight.Controls.Add(cmbStatusFilter);
             pnlRight.Controls.Add(lblTitleRight);
             pnlRight.Controls.Add(txtSearch);
             pnlRight.Controls.Add(btnSearch);
@@ -409,6 +477,35 @@ namespace UI
             pnlRight.Name = "pnlRight";
             pnlRight.Size = new Size(1260, 756);
             pnlRight.TabIndex = 1;
+            // 
+            // btnRestore
+            // 
+            btnRestore.BackColor = Color.FromArgb(34, 197, 94);
+            btnRestore.Cursor = Cursors.Hand;
+            btnRestore.Enabled = false;
+            btnRestore.FlatAppearance.BorderSize = 0;
+            btnRestore.FlatStyle = FlatStyle.Flat;
+            btnRestore.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btnRestore.ForeColor = Color.White;
+            btnRestore.Location = new Point(620, 707);
+            btnRestore.Name = "btnRestore";
+            btnRestore.Size = new Size(205, 38);
+            btnRestore.TabIndex = 6;
+            btnRestore.Text = "Restore to Active";
+            btnRestore.UseVisualStyleBackColor = false;
+            btnRestore.Visible = false;
+            btnRestore.Click += btnRestore_Click;
+            // 
+            // cmbStatusFilter
+            // 
+            cmbStatusFilter.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbStatusFilter.Font = new Font("Segoe UI", 10.5F);
+            cmbStatusFilter.FormattingEnabled = true;
+            cmbStatusFilter.Location = new Point(440, 19);
+            cmbStatusFilter.Name = "cmbStatusFilter";
+            cmbStatusFilter.Size = new Size(178, 31);
+            cmbStatusFilter.TabIndex = 5;
+            cmbStatusFilter.SelectedIndexChanged += cmbStatusFilter_SelectedIndexChanged;
             // 
             // lblTitleRight
             // 
@@ -427,9 +524,10 @@ namespace UI
             txtSearch.Location = new Point(634, 19);
             txtSearch.Margin = new Padding(3, 4, 3, 4);
             txtSearch.Name = "txtSearch";
-            txtSearch.PlaceholderText = "Search by name, mobile, email, or guest code...";
+            txtSearch.PlaceholderText = "Search by name, mobile, or email...";
             txtSearch.Size = new Size(457, 32);
             txtSearch.TabIndex = 1;
+            txtSearch.TextChanged += txtSearch_TextChanged;
             // 
             // btnSearch
             // 
@@ -474,9 +572,9 @@ namespace UI
             chkShowDeleted.Location = new Point(848, 711);
             chkShowDeleted.Margin = new Padding(3, 4, 3, 4);
             chkShowDeleted.Name = "chkShowDeleted";
-            chkShowDeleted.Size = new Size(393, 27);
+            chkShowDeleted.Size = new Size(252, 27);
             chkShowDeleted.TabIndex = 4;
-            chkShowDeleted.Text = "Include Inactive / Soft-Deleted (Admin View)";
+            chkShowDeleted.Text = "Show Offline (Admin View)";
             chkShowDeleted.UseVisualStyleBackColor = true;
             chkShowDeleted.CheckedChanged += chkShowDeleted_CheckedChanged;
             // 
@@ -504,6 +602,8 @@ namespace UI
             Load += GuestDirectoryControl_Load;
             pnlLeft.ResumeLayout(false);
             pnlLeft.PerformLayout();
+            ((ISupportInitialize)nudYear).EndInit();
+            ((ISupportInitialize)nudDay).EndInit();
             pnlRight.ResumeLayout(false);
             pnlRight.PerformLayout();
             ((ISupportInitialize)dgvGuests).EndInit();
@@ -543,5 +643,11 @@ namespace UI
         private System.Windows.Forms.DataGridView dgvGuests;
         private System.Windows.Forms.CheckBox chkShowDeleted;
         private System.Windows.Forms.Label lblTotalCount;
+        private System.Windows.Forms.Label lblDob;
+        private System.Windows.Forms.ComboBox cmbMonth;
+        private System.Windows.Forms.NumericUpDown nudDay;
+        private System.Windows.Forms.NumericUpDown nudYear;
+        private System.Windows.Forms.ComboBox cmbStatusFilter;
+        private System.Windows.Forms.Button btnRestore;
     }
 }

@@ -1,769 +1,732 @@
-﻿using Model;
-using HotelReservation.BusinessLogic.Controller;
+﻿using HotelReservation.BusinessLogic.Controller;
+using Model;
 using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
-using UI.Dialogs.Reservation;
 
 namespace UI.Controls
 {
     public partial class ReservationControl : UserControl
     {
-        private ReservationController reservationController;
-        private RoomController roomController;
-        private GuestController guestController;
+        private readonly RoomController roomController;
+        private readonly ReservationController reservationController;
 
-        private int resolvedGuestId = 0;
-        private string resolvedGuestDisplay = string.Empty;
+        private List<TierAvailabilityModel> currentTiers = new List<TierAvailabilityModel>();
+        private List<RoomModel> currentTierRooms = new List<RoomModel>();
+        private readonly List<SelectedRoomItem> selectedRooms = new List<SelectedRoomItem>();
+        private int activeTierId = 0;
+        private string activeTierName = string.Empty;
+        private bool isInitializing = true;
 
-        private bool isMultiRoomMode = false;
-        private int multiRoom1Id = 0;
-        private decimal multiRoom1Rate = 0m;
-        private string multiRoom1Summary = string.Empty;
-        private int multiRoom2Id = 0;
-        private decimal multiRoom2Rate = 0m;
-        private string multiRoom2Summary = string.Empty;
+        public event EventHandler<BookNowNavigationEventArgs>? BookNowRequested;
 
         public ReservationControl()
         {
             InitializeComponent();
-            reservationController = new ReservationController();
             roomController = new RoomController();
-            guestController = new GuestController();
+            reservationController = new ReservationController();
         }
 
         private void ReservationControl_Load(object sender, EventArgs e)
         {
-            SetInitialCheckInTime(DateTime.Now);
-            if (nudNights.Value < 1) nudNights.Value = 1;
+            isInitializing = true;
 
-            ResetFormState();
-            ComputeAndDisplayCheckOut();
-            LoadAvailableRooms();
-            LoadReservationsGrid();
+            dtpCheckIn.MinDate = DateTime.Today;
+            dtpCheckIn.Value = DateTime.Today;
+            dtpCheckOut.MinDate = DateTime.Today.AddDays(1);
+            dtpCheckOut.Value = DateTime.Today.AddDays(1);
+
+            cmbAdults.Items.Clear();
+            for (int i = 1; i <= 6; i++) cmbAdults.Items.Add(i);
+            cmbAdults.SelectedItem = 2;
+
+            RebuildPartyDependentDropdowns();
+            isInitializing = false;
+
+            RefreshAllData();
         }
 
-        private void SetInitialCheckInTime(DateTime dt)
+        private void RebuildPartyDependentDropdowns()
         {
-            dtpCheckIn.Value = dt.Date;
-            int hour12 = dt.Hour % 12;
-            if (hour12 == 0) hour12 = 12;
+            int adults = GetSelectedAdults();
 
-            nudHour.Value = hour12;
-            nudMinute.Value = dt.Minute;
-            rdoPM.Checked = dt.Hour >= 12;
-            rdoAM.Checked = dt.Hour < 12;
+            int maxChildren = Math.Min(4, adults + 1);
+            int prevChildren = cmbChildren.SelectedItem is int c ? c : 0;
+            cmbChildren.Items.Clear();
+            for (int i = 0; i <= maxChildren; i++) cmbChildren.Items.Add(i);
+            cmbChildren.SelectedItem = Math.Min(prevChildren, maxChildren);
+
+            int maxRooms = Math.Min(ReservationController.MaxRoomsPerBooking, adults);
+            int prevRooms = cmbRoomsNeeded.SelectedItem is int r ? r : 1;
+            cmbRoomsNeeded.Items.Clear();
+            for (int i = 1; i <= maxRooms; i++) cmbRoomsNeeded.Items.Add(i);
+            int targetRooms = Math.Max(1, Math.Min(prevRooms, maxRooms));
+            cmbRoomsNeeded.SelectedItem = targetRooms;
+
+            TrimIncompatibleSelections(adults, targetRooms);
         }
 
-        private DateTime GetCombinedCheckInDateTime()
+        private void TrimIncompatibleSelections(int adults, int roomsNeeded)
         {
-            DateTime datePart = dtpCheckIn.Value.Date;
-            int hour = (int)nudHour.Value;
-            int minute = (int)nudMinute.Value;
-
-            if (rdoPM.Checked && hour < 12) hour += 12;
-            if (rdoAM.Checked && hour == 12) hour = 0;
-
-            return datePart.AddHours(hour).AddMinutes(minute);
-        }
-
-        private void ResetFormState()
-        {
-            isMultiRoomMode = false;
-            multiRoom1Id = 0;
-            multiRoom2Id = 0;
-            multiRoom1Summary = string.Empty;
-            multiRoom2Summary = string.Empty;
-
-            cmbAvailableRooms.Visible = true;
-            lblFirstRoomChoice.Visible = false;
-            lblSecondRoomChoice.Visible = false;
-            btnEditMultiRoom.Visible = false;
-
-            nudChildren.Enabled = true;
-            nudChildren.Maximum = 8;
-            nudChildren.Value = 0;
-
-            nudAdults.Maximum = 8;
-            nudAdults.Value = 1;
-            nudAdults.Enabled = false;
-
-            nudNights.Value = 1;
-            nudNights.Enabled = false;
-
-            lblTotalAmount.Text = "₱0.00";
-            nudChildren.Focus();
-        }
-
-        private void nudChildren_ValueChanged(object sender, EventArgs e)
-        {
-            if (isMultiRoomMode) return;
-
-            if (!nudAdults.Enabled)
+            while (selectedRooms.Count > roomsNeeded)
             {
-                nudAdults.Enabled = true;
+                selectedRooms.RemoveAt(selectedRooms.Count - 1);
             }
 
-            ApplyOccupancyRules();
-        }
-
-        private void nudChildren_Leave(object sender, EventArgs e)
-        {
-            if (isMultiRoomMode) return;
-
-            if (!nudAdults.Enabled)
+            if (roomsNeeded == 1 && selectedRooms.Count == 1 && selectedRooms[0].PaxCount < adults)
             {
-                nudAdults.Enabled = true;
+                selectedRooms.Clear();
             }
         }
 
-        private void nudAdults_ValueChanged(object sender, EventArgs e)
-        {
-            if (isMultiRoomMode) return;
+        private int GetSelectedAdults() => cmbAdults.SelectedItem is int a ? a : 2;
+        private int GetSelectedChildren() => cmbChildren.SelectedItem is int c ? c : 0;
+        private int GetRoomsNeeded() => cmbRoomsNeeded.SelectedItem is int r ? r : 1;
 
-            if (!nudNights.Enabled)
+        private bool CanRoomFitRemainingParty(int roomPax, out string reason)
+        {
+            reason = string.Empty;
+            int adults = GetSelectedAdults();
+            int roomsNeeded = GetRoomsNeeded();
+
+            if (roomsNeeded == 1)
             {
-                nudNights.Enabled = true;
+                if (roomPax < adults)
+                {
+                    int minBeds = adults <= 2 ? 1 : (adults <= 4 ? 2 : 3);
+                    reason = $"Need {minBeds}+ Queen Beds ({minBeds * 2} Pax)";
+                    return false;
+                }
+                return true;
             }
 
-            ApplyOccupancyRules();
+            int alreadyCoveredPax = selectedRooms.Sum(r => r.PaxCount);
+            int remainingSlotsAfterThis = Math.Max(0, (roomsNeeded - selectedRooms.Count) - 1);
+            int maxPossibleTotal = alreadyCoveredPax + roomPax + (remainingSlotsAfterThis * 6);
+            if (maxPossibleTotal < adults)
+            {
+                reason = "Pick larger bed room for group";
+                return false;
+            }
+
+            return true;
         }
 
-        private void ApplyOccupancyRules()
+        private bool IsRecommendedRoom(int roomPax)
         {
-            int children = (int)nudChildren.Value;
-            int adults = (int)nudAdults.Value;
-
-            bool triggersMultiRoom = (children > 4) || (adults + children >= 12);
-
-            if (triggersMultiRoom && !isMultiRoomMode)
-            {
-                OpenMultiRoomDialog();
-                return;
-            }
-
-            if (!isMultiRoomMode)
-            {
-                nudAdults.Maximum = 8;
-                LoadAvailableRooms();
-                UpdateTotalQuote();
-            }
+            int adults = GetSelectedAdults();
+            int roomsNeeded = GetRoomsNeeded();
+            int minPerRoom = (int)Math.Ceiling((double)adults / roomsNeeded);
+            int recommendedPax = minPerRoom <= 2 ? 2 : (minPerRoom <= 4 ? 4 : 6);
+            return roomPax == recommendedPax;
         }
 
-        private void OpenMultiRoomDialog()
+        private void dtpCheckIn_ValueChanged(object sender, EventArgs e)
+        {
+            if (isInitializing) return;
+
+            DateTime minOut = dtpCheckIn.Value.Date.AddDays(1);
+            dtpCheckOut.MinDate = minOut;
+            if (dtpCheckOut.Value.Date < minOut)
+            {
+                dtpCheckOut.Value = minOut;
+            }
+
+            selectedRooms.Clear();
+            RefreshAllData();
+        }
+
+        private void dtpCheckOut_ValueChanged(object sender, EventArgs e)
+        {
+            if (isInitializing) return;
+            selectedRooms.Clear();
+            RefreshAllData();
+        }
+
+        private void cmbAdults_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (isInitializing) return;
+            isInitializing = true;
+            RebuildPartyDependentDropdowns();
+            isInitializing = false;
+            RenderSelectedRoomsGrid();
+            RenderRoomCards();
+        }
+
+        private void cmbChildren_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (isInitializing) return;
+            RenderSelectedRoomsGrid();
+        }
+
+        private void cmbRoomsNeeded_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (isInitializing) return;
+            TrimIncompatibleSelections(GetSelectedAdults(), GetRoomsNeeded());
+            RenderSelectedRoomsGrid();
+            RenderRoomCards();
+        }
+
+        private void RefreshAllData()
         {
             try
             {
-                var allAvailableRooms = roomController.GetAvailableRooms(GetCombinedCheckInDateTime(), 1, 0);
+                DateTime checkIn = dtpCheckIn.Value.Date;
+                DateTime checkOut = dtpCheckOut.Value.Date;
+                int nights = Math.Max(1, (checkOut - checkIn).Days);
+                lblNightsBadge.Text = nights == 1 ? "1 Night" : $"{nights} Nights";
 
-                if (allAvailableRooms == null || allAvailableRooms.Count < 2)
+                currentTiers = roomController.GetTierAvailability(checkIn, checkOut);
+                RenderTierCards();
+
+                if (activeTierId <= 0 || !currentTiers.Any(t => t.RoomTypeId == activeTierId && !t.IsFullyBooked))
                 {
-                    MessageBox.Show("At least 2 available rooms are required for a group of 12 or more, but fewer than 2 rooms are available.",
-                                    "Insufficient Rooms", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
+                    var firstAvailable = currentTiers.FirstOrDefault(t => !t.IsFullyBooked) ?? currentTiers.FirstOrDefault();
+                    if (firstAvailable != null)
+                    {
+                        activeTierId = firstAvailable.RoomTypeId;
+                        activeTierName = firstAvailable.TypeName;
+                    }
                 }
 
-                using (MultiRoomBookingDialog dialog = new MultiRoomBookingDialog(
-                    allAvailableRooms,
-                    (int)nudAdults.Value,
-                    (int)nudChildren.Value,
-                    (int)nudNights.Value,
-                    isMultiRoomMode,
-                    multiRoom1Id,
-                    multiRoom2Id))
+                if (activeTierId > 0)
                 {
-                    DialogResult result = dialog.ShowDialog(this);
-
-                    if (result == DialogResult.OK)
-                    {
-                        isMultiRoomMode = true;
-                        multiRoom1Id = dialog.SelectedRoom1Id;
-                        multiRoom1Rate = dialog.Room1Rate;
-                        multiRoom1Summary = dialog.SelectedRoom1Text;
-                        multiRoom2Id = dialog.SelectedRoom2Id;
-                        multiRoom2Rate = dialog.Room2Rate;
-                        multiRoom2Summary = dialog.SelectedRoom2Text;
-
-                        nudAdults.Maximum = 16;
-                        nudChildren.Maximum = 8;
-                        nudAdults.Value = dialog.FinalAdults;
-                        nudChildren.Value = dialog.FinalChildren;
-                        nudNights.Value = dialog.FinalNights;
-
-                        nudAdults.Enabled = false;
-                        nudChildren.Enabled = false;
-                        nudNights.Enabled = false;
-
-                        cmbAvailableRooms.Visible = false;
-                        lblFirstRoomChoice.Text = "1st Room: " + multiRoom1Summary;
-                        lblSecondRoomChoice.Text = "2nd Room: " + multiRoom2Summary;
-                        lblFirstRoomChoice.Visible = true;
-                        lblSecondRoomChoice.Visible = true;
-                        btnEditMultiRoom.Visible = true;
-
-                        lblTotalAmount.Text = $"₱{dialog.CombinedTotal:N2}";
-                        ComputeAndDisplayCheckOut();
-                    }
-                    else if (result == DialogResult.Ignore)
-                    {
-                        return;
-                    }
-                    else
-                    {
-                        ResetFormState();
-                        LoadAvailableRooms();
-                    }
+                    LoadTierRoomsAndAmenities(activeTierId, activeTierName);
                 }
+
+                RenderSelectedRoomsGrid();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error opening 2-room selection dialog: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Error loading room availability: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void CheckInDateTime_Changed(object sender, EventArgs e)
+        private void RenderTierCards()
         {
-            ComputeAndDisplayCheckOut();
-            if (!isMultiRoomMode)
+            tlpTiers.SuspendLayout();
+            tlpTiers.Controls.Clear();
+
+            for (int i = 0; i < currentTiers.Count && i < 3; i++)
             {
-                LoadAvailableRooms();
-            }
-        }
+                TierAvailabilityModel tier = currentTiers[i];
+                bool isSelectedTier = tier.RoomTypeId == activeTierId;
 
-        private void nudNights_ValueChanged(object sender, EventArgs e)
-        {
-            ComputeAndDisplayCheckOut();
-            UpdateTotalQuote();
-        }
-
-        private void ComputeAndDisplayCheckOut()
-        {
-            int nights = (int)nudNights.Value;
-            if (nights < 1) nights = 1;
-
-            int totalHours = (24 * nights) - 2;
-            DateTime checkOutTime = GetCombinedCheckInDateTime().AddHours(totalHours);
-
-            lblCheckOut.Text = checkOutTime.ToString("MMM dd, yyyy  hh:mm tt");
-        }
-
-        private void LoadAvailableRooms()
-        {
-            lblTotalAmount.Text = "₱0.00";
-
-            try
-            {
-                int requestedAdults = (int)nudAdults.Value;
-                int requestedChildren = (int)nudChildren.Value;
-                DateTime checkIn = GetCombinedCheckInDateTime();
-
-                var availableRooms = roomController.GetAvailableRooms(checkIn, requestedAdults, requestedChildren);
-
-                var displayList = availableRooms.Select(r => new
+                Panel card = new Panel
                 {
-                    r.RoomId,
-                    r.TypeName,
-                    r.RatePerAdult,
-                    r.MaxAdults,
-                    r.MaxChildren,
-                    DisplayText = $"Room {r.RoomId} - {r.TypeName} - ₱{r.RatePerAdult:N2}/adult"
-                }).ToList();
+                    Dock = DockStyle.Fill,
+                    Margin = new Padding(8),
+                    BackColor = tier.IsFullyBooked ? Color.FromArgb(241, 245, 249) : Color.White,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Padding = new Padding(12)
+                };
 
-                cmbAvailableRooms.DataSource = null;
-                cmbAvailableRooms.DataSource = displayList;
-                cmbAvailableRooms.DisplayMember = "DisplayText";
-                cmbAvailableRooms.ValueMember = "RoomId";
-
-                if (availableRooms.Count == 0 && (requestedAdults > 1 || requestedChildren > 0))
+                if (isSelectedTier && !tier.IsFullyBooked)
                 {
-                    OpenMultiRoomDialog();
-                    return;
+                    card.BackColor = Color.FromArgb(239, 246, 255);
                 }
+
+                PictureBox pic = new PictureBox
+                {
+                    Location = new Point(16, 16),
+                    Size = new Size(390, 232),
+                    SizeMode = PictureBoxSizeMode.StretchImage,
+                    Image = LoadRoomImage(tier.TypeName, 1, tier.ImagePath, tier.IsFullyBooked)
+                };
+
+                Label lblName = new Label
+                {
+                    Location = new Point(16, 264),
+                    Size = new Size(185, 32),
+                    Font = new Font("Segoe UI Semibold", 14.5F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(15, 23, 42),
+                    Text = tier.TypeName
+                };
+
+                Label lblAvail = new Label
+                {
+                    Location = new Point(204, 266),
+                    Size = new Size(202, 28),
+                    Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold),
+                    TextAlign = ContentAlignment.MiddleRight,
+                    ForeColor = tier.IsFullyBooked ? Color.Crimson : Color.FromArgb(40, 167, 69),
+                    Text = tier.IsFullyBooked ? "Fully Booked" : $"{tier.AvailableRooms} of {tier.TotalRooms} Available"
+                };
+
+                Label lblRates = new Label
+                {
+                    Location = new Point(16, 306),
+                    Size = new Size(390, 56),
+                    Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(30, 64, 175),
+                    UseMnemonic = false,
+                    Text = $"2 Pax: ₱{tier.Rate2Pax:#,##0.00}   |   4 Pax: ₱{tier.Rate4Pax:#,##0.00}\n6 Pax: ₱{tier.Rate6Pax:#,##0.00}   •   Excl. 12% VAT"
+                };
+
+                Label lblBeds = new Label
+                {
+                    Location = new Point(16, 370),
+                    Size = new Size(390, 24),
+                    Font = new Font("Segoe UI", 9.5F),
+                    ForeColor = Color.FromArgb(71, 85, 105),
+                    Text = "Queen Size beds available in 1, 2, or 3-bed layouts"
+                };
+
+                Button btnView = new Button
+                {
+                    Location = new Point(16, 412),
+                    Size = new Size(390, 50),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold),
+                    Cursor = tier.IsFullyBooked ? Cursors.Default : Cursors.Hand,
+                    Enabled = !tier.IsFullyBooked,
+                    UseMnemonic = false,
+                    BackColor = tier.IsFullyBooked
+                        ? Color.FromArgb(203, 213, 225)
+                        : (isSelectedTier ? Color.FromArgb(0, 120, 215) : Color.FromArgb(37, 99, 235)),
+                    ForeColor = tier.IsFullyBooked ? Color.FromArgb(100, 116, 139) : Color.White,
+                    Text = tier.IsFullyBooked ? "Fully Booked" : (isSelectedTier ? "Showing Rooms" : "View Rooms →")
+                };
+                btnView.FlatAppearance.BorderSize = 0;
+
+                int capturedTierId = tier.RoomTypeId;
+                string capturedTierName = tier.TypeName;
+                btnView.Click += (s, ev) =>
+                {
+                    activeTierId = capturedTierId;
+                    activeTierName = capturedTierName;
+                    RenderTierCards();
+                    LoadTierRoomsAndAmenities(capturedTierId, capturedTierName);
+                };
+
+                card.Controls.Add(btnView);
+                card.Controls.Add(lblBeds);
+                card.Controls.Add(lblRates);
+                card.Controls.Add(lblAvail);
+                card.Controls.Add(lblName);
+                card.Controls.Add(pic);
+
+                tlpTiers.Controls.Add(card, i, 0);
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error loading available rooms from database: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+
+            tlpTiers.ResumeLayout();
         }
 
-        private void cmbAvailableRooms_SelectedIndexChanged(object sender, EventArgs e)
+        private void LoadTierRoomsAndAmenities(int tierId, string tierName)
         {
-            UpdateTotalQuote();
+            DateTime checkIn = dtpCheckIn.Value.Date;
+            DateTime checkOut = dtpCheckOut.Value.Date;
+
+            currentTierRooms = roomController.GetAvailableRoomsByTier(tierId, checkIn, checkOut);
+            RenderRoomCards();
+
+            List<AmenityModel> amenities = roomController.GetAmenitiesByTier(tierId);
+            lblAmenitiesHeader.Text = $"{tierName} Amenities ({amenities.Count})";
+            flpAmenities.SuspendLayout();
+            flpAmenities.Controls.Clear();
+
+            foreach (AmenityModel amenity in amenities)
+            {
+                Label pill = new Label
+                {
+                    AutoSize = true,
+                    BackColor = Color.FromArgb(241, 245, 249),
+                    ForeColor = Color.FromArgb(30, 41, 59),
+                    Font = new Font("Segoe UI", 9.5F),
+                    Padding = new Padding(10, 5, 10, 5),
+                    Margin = new Padding(4),
+                    Text = amenity.Name
+                };
+                flpAmenities.Controls.Add(pill);
+            }
+
+            flpAmenities.ResumeLayout();
         }
 
-        private void UpdateTotalQuote()
+        private void RenderRoomCards()
         {
-            int adults = (int)nudAdults.Value;
-            int nights = (int)nudNights.Value;
-            if (nights < 1) nights = 1;
+            int roomsNeeded = GetRoomsNeeded();
+            int adults = GetSelectedAdults();
+            lblRoomsHeader.Text = string.IsNullOrEmpty(activeTierName)
+                ? "Choose a room tier above"
+                : $"{activeTierName} Rooms Available ({currentTierRooms.Count}) — Pick {roomsNeeded} for {adults} {(adults == 1 ? "Adult" : "Adults")}";
 
-            if (isMultiRoomMode)
+            flpRooms.SuspendLayout();
+            flpRooms.Controls.Clear();
+
+            if (currentTierRooms.Count == 0)
             {
-                int room1Adults = (adults + 1) / 2;
-                int room2Adults = adults - room1Adults;
-                decimal combined = ((room1Adults * multiRoom1Rate) + (room2Adults * multiRoom2Rate)) * nights;
-                lblTotalAmount.Text = $"₱{combined:N2}";
+                Label emptyLbl = new Label
+                {
+                    AutoSize = true,
+                    Font = new Font("Segoe UI", 11F, FontStyle.Italic),
+                    ForeColor = Color.FromArgb(100, 116, 139),
+                    Margin = new Padding(14),
+                    Text = "No available rooms in this tier for the chosen dates."
+                };
+                flpRooms.Controls.Add(emptyLbl);
+                flpRooms.ResumeLayout();
                 return;
             }
 
-            if (cmbAvailableRooms.SelectedItem != null)
+            foreach (RoomModel room in currentTierRooms)
             {
-                dynamic selectedRoom = cmbAvailableRooms.SelectedItem;
-                decimal ratePerAdult = selectedRoom.RatePerAdult;
+                int paxCapacity = Math.Clamp(room.BedCount * 2, 2, 6);
+                decimal nightlyRate = room.GetRateForPax(paxCapacity);
+                bool isSelected = selectedRooms.Any(r => r.RoomId == room.RoomId);
+                bool fitsParty = isSelected || CanRoomFitRemainingParty(paxCapacity, out string fitReason);
+                fitReason = isSelected ? string.Empty : (fitsParty ? string.Empty : "Needs Larger Bed");
+                if (!fitsParty)
+                {
+                    CanRoomFitRemainingParty(paxCapacity, out fitReason);
+                }
+                bool isRecommended = fitsParty && IsRecommendedRoom(paxCapacity);
 
-                decimal baseTotal = reservationController.CalculateTotalQuote(ratePerAdult, adults);
-                decimal total = baseTotal * nights;
+                Panel card = new Panel
+                {
+                    Size = new Size(376, 344),
+                    Margin = new Padding(12),
+                    Padding = new Padding(14),
+                    BackColor = isSelected
+                        ? Color.FromArgb(239, 246, 255)
+                        : (!fitsParty ? Color.FromArgb(248, 250, 252) : Color.White),
+                    BorderStyle = BorderStyle.FixedSingle
+                };
 
-                lblTotalAmount.Text = $"₱{total:N2}";
+                PictureBox pic = new PictureBox
+                {
+                    Location = new Point(14, 14),
+                    Size = new Size(346, 168),
+                    SizeMode = PictureBoxSizeMode.StretchImage,
+                    Image = LoadRoomImage(room.TypeName, room.BedCount, room.ImagePath, !fitsParty)
+                };
+
+                Label lblRoomNo = new Label
+                {
+                    Location = new Point(14, 194),
+                    Size = new Size(195, 28),
+                    Font = new Font("Segoe UI Semibold", 13F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(15, 23, 42),
+                    Text = $"Room {room.RoomId}"
+                };
+
+                Label lblBadge = new Label
+                {
+                    Location = new Point(220, 195),
+                    Size = new Size(140, 26),
+                    Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Visible = isRecommended || isSelected,
+                    BackColor = isSelected ? Color.FromArgb(220, 252, 231) : Color.FromArgb(219, 234, 254),
+                    ForeColor = isSelected ? Color.FromArgb(22, 101, 52) : Color.FromArgb(30, 64, 175),
+                    Text = isSelected ? "Selected" : "Recommended"
+                };
+
+                Label lblBedInfo = new Label
+                {
+                    Location = new Point(14, 228),
+                    Size = new Size(346, 24),
+                    Font = new Font("Segoe UI", 10F),
+                    ForeColor = Color.FromArgb(71, 85, 105),
+                    Text = $"{room.BedCount} Queen Bed{(room.BedCount > 1 ? "s" : "")} • Up to {paxCapacity} Guests"
+                };
+
+                Label lblPrice = new Label
+                {
+                    Location = new Point(14, 256),
+                    Size = new Size(346, 28),
+                    Font = new Font("Segoe UI Semibold", 11.5F, FontStyle.Bold),
+                    ForeColor = fitsParty ? Color.FromArgb(40, 167, 69) : Color.FromArgb(148, 163, 184),
+                    Text = $"₱{nightlyRate:#,##0.00} / night"
+                };
+
+                Button btnSelect = new Button
+                {
+                    Location = new Point(14, 290),
+                    Size = new Size(346, 42),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold),
+                    Cursor = fitsParty ? Cursors.Hand : Cursors.Default,
+                    Enabled = fitsParty,
+                    UseMnemonic = false,
+                    BackColor = isSelected
+                        ? Color.FromArgb(40, 167, 69)
+                        : (fitsParty ? Color.FromArgb(0, 120, 215) : Color.FromArgb(203, 213, 225)),
+                    ForeColor = fitsParty ? Color.White : Color.FromArgb(100, 116, 139),
+                    Text = isSelected ? "Remove Room" : (fitsParty ? "Select Room" : fitReason)
+                };
+                btnSelect.FlatAppearance.BorderSize = 0;
+
+                RoomModel capturedRoom = room;
+                int capturedPax = paxCapacity;
+                decimal capturedRate = nightlyRate;
+                btnSelect.Click += (s, ev) => ToggleRoomSelection(capturedRoom, capturedPax, capturedRate);
+
+                card.Controls.Add(btnSelect);
+                card.Controls.Add(lblPrice);
+                card.Controls.Add(lblBedInfo);
+                card.Controls.Add(lblBadge);
+                card.Controls.Add(lblRoomNo);
+                card.Controls.Add(pic);
+
+                flpRooms.Controls.Add(card);
             }
+
+            flpRooms.ResumeLayout();
         }
 
-        private void LoadReservationsGrid()
+        private void ToggleRoomSelection(RoomModel room, int paxCapacity, decimal nightlyRate)
         {
-            try
+            int existingIndex = selectedRooms.FindIndex(r => r.RoomId == room.RoomId);
+            if (existingIndex >= 0)
             {
-                List<ReservationModel> list = reservationController.GetReservations(null, null);
-                var allGuests = guestController.GetGuests(false);
-
-                var grouped = list
-                    .GroupBy(r => new
-                    {
-                        r.GuestId,
-                        CheckInMinute = new DateTime(
-                            r.CheckInDateTime.Year,
-                            r.CheckInDateTime.Month,
-                            r.CheckInDateTime.Day,
-                            r.CheckInDateTime.Hour,
-                            r.CheckInDateTime.Minute,
-                            0),
-                        r.Status
-                    })
-                    .Select(g =>
-                    {
-                        var guest = allGuests.FirstOrDefault(x => x.GuestId == g.Key.GuestId);
-                        string guestDisplay = guest != null
-                            ? $"{guest.FirstName} {guest.LastName} ({guest.ContactNo})"
-                            : $"Guest #{g.Key.GuestId}";
-
-                        DateTime checkIn = g.First().CheckInDateTime;
-                        DateTime checkOut = g.First().ExpectedCheckOutDateTime;
-                        int nights = Math.Max(1, (int)Math.Round((checkOut - checkIn).TotalHours / 24.0));
-                        decimal totalQuote = g.Sum(x => x.Adults * x.RatePerAdult * nights);
-
-                        return new
-                        {
-                            PrimaryReservationId = g.Min(x => x.ReservationId),
-                            AllReservationIds = string.Join(",", g.Select(x => x.ReservationId)),
-                            GuestId = g.Key.GuestId,
-                            GuestDisplay = guestDisplay,
-                            RoomsDisplay = g.Count() > 1
-                                ? $"{string.Join(", ", g.Select(x => x.RoomId))} ({g.Count()} Rooms)"
-                                : $"Room {g.First().RoomId}",
-                            AllRoomIds = string.Join(",", g.Select(x => x.RoomId)),
-                            TotalAdults = g.Sum(x => x.Adults),
-                            TotalChildren = g.Sum(x => x.Children),
-                            Nights = nights,
-                            TotalQuote = totalQuote,
-                            CheckInRaw = checkIn,
-                            CheckOutRaw = checkOut,
-                            CheckIn = checkIn.ToString("MMM dd, yyyy hh:mm tt"),
-                            CheckOut = checkOut.ToString("MMM dd, yyyy hh:mm tt"),
-                            Status = g.Key.Status
-                        };
-                    })
-                    .ToList();
-
-                DataTable dt = new DataTable();
-                dt.Columns.Add("ReservationId", typeof(int));
-                dt.Columns.Add("GuestId", typeof(int));
-                dt.Columns.Add("Rooms", typeof(string));
-                dt.Columns.Add("Adults", typeof(int));
-                dt.Columns.Add("CheckIn Date", typeof(string));
-                dt.Columns.Add("CheckOut Date", typeof(string));
-                dt.Columns.Add("Status", typeof(string));
-                dt.Columns.Add("AllReservationIds", typeof(string));
-                dt.Columns.Add("AllRoomIds", typeof(string));
-                dt.Columns.Add("GuestDisplay", typeof(string));
-                dt.Columns.Add("TotalChildren", typeof(int));
-                dt.Columns.Add("Nights", typeof(int));
-                dt.Columns.Add("TotalQuote", typeof(decimal));
-                dt.Columns.Add("CheckInRaw", typeof(DateTime));
-                dt.Columns.Add("CheckOutRaw", typeof(DateTime));
-
-                foreach (var item in grouped)
-                {
-                    dt.Rows.Add(
-                        item.PrimaryReservationId,
-                        item.GuestId,
-                        item.RoomsDisplay,
-                        item.TotalAdults,
-                        item.CheckIn,
-                        item.CheckOut,
-                        item.Status,
-                        item.AllReservationIds,
-                        item.AllRoomIds,
-                        item.GuestDisplay,
-                        item.TotalChildren,
-                        item.Nights,
-                        item.TotalQuote,
-                        item.CheckInRaw,
-                        item.CheckOutRaw);
-                }
-
-                dgvReservations.DataSource = dt;
-
-                string[] hiddenCols = { "AllReservationIds", "AllRoomIds", "GuestDisplay", "TotalChildren", "Nights", "TotalQuote", "CheckInRaw", "CheckOutRaw" };
-                foreach (string col in hiddenCols)
-                {
-                    if (dgvReservations.Columns[col] != null)
-                        dgvReservations.Columns[col].Visible = false;
-                }
+                selectedRooms.RemoveAt(existingIndex);
             }
-            catch (Exception ex)
+            else
             {
-                MessageBox.Show("Error loading reservations: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private void btnSaveReservation_Click(object sender, EventArgs e)
-        {
-            string searchInput = txtGuestSearch.Text.Trim();
-
-            int targetGuestId = resolvedGuestId;
-            string guestDisplay = resolvedGuestDisplay;
-
-            if (targetGuestId <= 0 && !string.IsNullOrWhiteSpace(searchInput))
-            {
-                try
+                int roomsNeeded = GetRoomsNeeded();
+                if (selectedRooms.Count >= roomsNeeded)
                 {
-                    if (long.TryParse(searchInput, out _) && searchInput.Length > 9)
-                    {
-                        var allGuests = guestController.GetGuests(true);
-                        var found = allGuests.Find(g => g.ContactNo == searchInput);
-                        if (found != null)
-                        {
-                            targetGuestId = found.GuestId;
-                            guestDisplay = $"{found.FirstName} {found.LastName} ({found.ContactNo})";
-                        }
-                    }
-                    else
-                    {
-                        var matchedGuests = guestController.SearchGuests(searchInput, true);
-                        if (matchedGuests != null && matchedGuests.Count == 1)
-                        {
-                            targetGuestId = matchedGuests[0].GuestId;
-                            guestDisplay = $"{matchedGuests[0].FirstName} {matchedGuests[0].LastName} ({matchedGuests[0].ContactNo})";
-                        }
-                    }
-                }
-                catch { }
-            }
-
-            List<string> errors = new List<string>();
-            if (targetGuestId <= 0)
-                errors.Add("• Valid registered guest (Code, Name, or Mobile)");
-            if (!isMultiRoomMode && cmbAvailableRooms.SelectedIndex == -1)
-                errors.Add("• An available room selection");
-            if (isMultiRoomMode && (multiRoom1Id <= 0 || multiRoom2Id <= 0))
-                errors.Add("• Both rooms in the 2-room selection");
-
-            if (errors.Count > 0)
-            {
-                MessageBox.Show("Please complete the following before saving:\n\n" + string.Join("\n", errors),
-                                "Missing Information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            DateTime checkInDateTime = GetCombinedCheckInDateTime();
-            int nights = (int)nudNights.Value;
-            int totalHours = (24 * nights) - 2;
-            DateTime checkOutDateTime = checkInDateTime.AddHours(totalHours);
-            int totalAdults = (int)nudAdults.Value;
-            int totalChildren = (int)nudChildren.Value;
-
-            string roomSummary = isMultiRoomMode
-                ? $"1st: {multiRoom1Summary}{Environment.NewLine}2nd: {multiRoom2Summary}"
-                : cmbAvailableRooms.Text;
-
-            using (ReservationConfirmDialog confirmDialog = new ReservationConfirmDialog(
-                guestDisplay,
-                checkInDateTime,
-                checkOutDateTime,
-                roomSummary,
-                totalAdults,
-                totalChildren,
-                nights,
-                lblTotalAmount.Text))
-            {
-                if (confirmDialog.ShowDialog(this) != DialogResult.OK)
-                {
+                    MessageBox.Show($"You already picked {roomsNeeded} room(s). Remove one first or increase Rooms Needed.",
+                        "Room Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+
+                if (!CanRoomFitRemainingParty(paxCapacity, out string reason))
+                {
+                    MessageBox.Show(reason, "Room Capacity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                selectedRooms.Add(new SelectedRoomItem
+                {
+                    RoomId = room.RoomId,
+                    RoomTypeId = room.RoomTypeId,
+                    TypeName = room.TypeName,
+                    BedCount = room.BedCount,
+                    PaxCount = paxCapacity,
+                    RatePerNight = nightlyRate,
+                    OverstayRatePer30Min = room.OverstayRatePer30Min
+                });
             }
 
-            try
-            {
-                if (isMultiRoomMode)
-                {
-                    int room1Adults = (totalAdults + 1) / 2;
-                    int room1Children = (totalChildren + 1) / 2;
-                    int room2Adults = totalAdults - room1Adults;
-                    int room2Children = totalChildren - room1Children;
+            RenderRoomCards();
+            RenderSelectedRoomsGrid();
+        }
 
-                    ReservationModel res1 = new ReservationModel
+        private void RenderSelectedRoomsGrid()
+        {
+            int roomsNeeded = GetRoomsNeeded();
+            int nights = Math.Max(1, (dtpCheckOut.Value.Date - dtpCheckIn.Value.Date).Days);
+
+            tlpSelectedRooms.SuspendLayout();
+            tlpSelectedRooms.Controls.Clear();
+
+            for (int slot = 0; slot < 4; slot++)
+            {
+                int col = slot % 2;
+                int row = slot / 2;
+
+                Panel slotPanel = new Panel
+                {
+                    Dock = DockStyle.Fill,
+                    Margin = new Padding(5),
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Padding = new Padding(8)
+                };
+
+                if (slot < selectedRooms.Count)
+                {
+                    SelectedRoomItem item = selectedRooms[slot];
+                    slotPanel.BackColor = Color.FromArgb(239, 246, 255);
+
+                    Label lblSlot = new Label
                     {
-                        GuestId = targetGuestId,
-                        RoomId = multiRoom1Id,
-                        Adults = room1Adults,
-                        Children = room1Children,
-                        RatePerAdult = multiRoom1Rate,
-                        CheckInDateTime = checkInDateTime,
-                        ExpectedCheckOutDateTime = checkOutDateTime,
-                        Status = "Pending"
+                        Location = new Point(8, 8),
+                        Size = new Size(175, 22),
+                        Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold),
+                        ForeColor = Color.FromArgb(30, 64, 175),
+                        Text = $"Room {item.RoomId} ({item.TypeName})"
                     };
 
-                    ReservationModel res2 = new ReservationModel
+                    Button btnRemove = new Button
                     {
-                        GuestId = targetGuestId,
-                        RoomId = multiRoom2Id,
-                        Adults = room2Adults,
-                        Children = room2Children,
-                        RatePerAdult = multiRoom2Rate,
-                        CheckInDateTime = checkInDateTime,
-                        ExpectedCheckOutDateTime = checkOutDateTime,
-                        Status = "Pending"
+                        Location = new Point(195, 6),
+                        Size = new Size(28, 24),
+                        FlatStyle = FlatStyle.Flat,
+                        BackColor = Color.FromArgb(220, 53, 69),
+                        ForeColor = Color.White,
+                        Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold),
+                        Text = "X",
+                        Cursor = Cursors.Hand
+                    };
+                    btnRemove.FlatAppearance.BorderSize = 0;
+                    int capturedId = item.RoomId;
+                    btnRemove.Click += (s, ev) =>
+                    {
+                        selectedRooms.RemoveAll(r => r.RoomId == capturedId);
+                        RenderRoomCards();
+                        RenderSelectedRoomsGrid();
                     };
 
-                    int id1 = reservationController.CreateBooking(res1);
-                    int id2 = reservationController.CreateBooking(res2);
-
-                    if (id1 <= 0 || id2 <= 0)
+                    Label lblDetail = new Label
                     {
-                        MessageBox.Show("Failed to save one or both reservations. Please verify inputs.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        return;
-                    }
+                        Location = new Point(8, 34),
+                        Size = new Size(215, 44),
+                        Font = new Font("Segoe UI", 9F),
+                        ForeColor = Color.FromArgb(51, 65, 85),
+                        Text = $"{item.BedCount} Queen Bed{(item.BedCount > 1 ? "s" : "")} ({item.PaxCount} Pax)\n₱{item.RatePerNight:#,##0.00} / night"
+                    };
+
+                    slotPanel.Controls.Add(btnRemove);
+                    slotPanel.Controls.Add(lblDetail);
+                    slotPanel.Controls.Add(lblSlot);
                 }
                 else
                 {
-                    dynamic selectedRoom = cmbAvailableRooms.SelectedItem;
+                    bool needed = slot < roomsNeeded;
+                    slotPanel.BackColor = needed ? Color.FromArgb(248, 250, 252) : Color.FromArgb(241, 245, 249);
 
-                    ReservationModel newReservation = new ReservationModel
+                    Label lblEmpty = new Label
                     {
-                        GuestId = targetGuestId,
-                        RoomId = selectedRoom.RoomId,
-                        Adults = totalAdults,
-                        Children = totalChildren,
-                        RatePerAdult = selectedRoom.RatePerAdult,
-                        CheckInDateTime = checkInDateTime,
-                        ExpectedCheckOutDateTime = checkOutDateTime,
-                        Status = "Pending"
+                        Dock = DockStyle.Fill,
+                        Font = new Font("Segoe UI", 9.5F, FontStyle.Italic),
+                        ForeColor = needed ? Color.FromArgb(100, 116, 139) : Color.FromArgb(148, 163, 184),
+                        TextAlign = ContentAlignment.MiddleCenter,
+                        Text = needed ? $"Room {slot + 1}\nNot Selected Yet" : $"Slot {slot + 1}\nOptional"
                     };
-
-                    int newId = reservationController.CreateBooking(newReservation);
-
-                    if (newId <= 0)
-                    {
-                        MessageBox.Show("Failed to save reservation. Please verify inputs.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        return;
-                    }
+                    slotPanel.Controls.Add(lblEmpty);
                 }
 
-                txtGuestSearch.Clear();
-                resolvedGuestId = 0;
-                resolvedGuestDisplay = string.Empty;
-                ResetFormState();
-                LoadReservationsGrid();
-                LoadAvailableRooms();
+                tlpSelectedRooms.Controls.Add(slotPanel, col, row);
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error saving reservation: " + ex.Message, "Exception", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+
+            tlpSelectedRooms.ResumeLayout();
+
+            BookingQuoteModel quote = reservationController.CalculateQuote(
+                selectedRooms,
+                dtpCheckIn.Value.Date,
+                dtpCheckOut.Value.Date,
+                0);
+
+            int adults = GetSelectedAdults();
+            int kids = GetSelectedChildren();
+            lblStaySummary.Text = $"{nights} {(nights == 1 ? "Night" : "Nights")} • {adults} {(adults == 1 ? "Adult" : "Adults")}, {kids} {(kids == 1 ? "Kid" : "Kids")} • {selectedRooms.Count}/{roomsNeeded} Room(s)";
+            lblRoomSubtotal.Text = $"₱{quote.RoomCharge:#,##0.00}";
+
+            bool enoughPax = selectedRooms.Sum(r => r.PaxCount) >= adults;
+            bool readyToBook = selectedRooms.Count == roomsNeeded && roomsNeeded > 0 && enoughPax;
+            btnBookNow.Enabled = readyToBook;
+            btnBookNow.BackColor = readyToBook ? Color.FromArgb(40, 167, 69) : Color.FromArgb(148, 163, 184);
         }
 
-        private void btnConfirm_Click(object sender, EventArgs e)
+        private void btnBookNow_Click(object sender, EventArgs e)
         {
-            if (dgvReservations.SelectedRows.Count == 0) return;
-
-            try
+            int roomsNeeded = GetRoomsNeeded();
+            if (selectedRooms.Count != roomsNeeded)
             {
-                var row = dgvReservations.SelectedRows[0];
-                string currentStatus = row.Cells["Status"].Value.ToString();
-                if (currentStatus != "Pending")
-                {
-                    MessageBox.Show($"Only 'Pending' reservations can be confirmed. Current status: '{currentStatus}'.",
-                                    "Invalid Action", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                int[] reservationIds = row.Cells["AllReservationIds"].Value.ToString().Split(',').Select(int.Parse).ToArray();
-                int[] roomIds = row.Cells["AllRoomIds"].Value.ToString().Split(',').Select(int.Parse).ToArray();
-
-                string guestDisplay = row.Cells["GuestDisplay"].Value.ToString();
-                DateTime checkIn = Convert.ToDateTime(row.Cells["CheckInRaw"].Value);
-                DateTime checkOut = Convert.ToDateTime(row.Cells["CheckOutRaw"].Value);
-                string roomsText = row.Cells["Rooms"].Value.ToString();
-                int adults = Convert.ToInt32(row.Cells["Adults"].Value);
-                int children = Convert.ToInt32(row.Cells["TotalChildren"].Value);
-                int nights = Convert.ToInt32(row.Cells["Nights"].Value);
-                decimal totalQuote = Convert.ToDecimal(row.Cells["TotalQuote"].Value);
-
-                using (ReservationConfirmDialog confirmDialog = new ReservationConfirmDialog(
-                    guestDisplay,
-                    checkIn,
-                    checkOut,
-                    roomsText,
-                    adults,
-                    children,
-                    nights,
-                    $"₱{totalQuote:N2}",
-                    "Confirm Pending Reservation",
-                    "Verify booking details to lock in room(s) as Reserved:",
-                    "✔️ Confirm Booking"))
-                {
-                    if (confirmDialog.ShowDialog(this) != DialogResult.OK)
-                    {
-                        return;
-                    }
-                }
-
-                bool allUpdated = true;
-                for (int i = 0; i < reservationIds.Length; i++)
-                {
-                    if (reservationController.ConfirmBooking(reservationIds[i]))
-                    {
-                        roomController.ChangeRoomStatus(roomIds[i], "Reserved");
-                    }
-                    else
-                    {
-                        allUpdated = false;
-                    }
-                }
-
-                if (!allUpdated)
-                {
-                    MessageBox.Show("One or more linked reservations failed to update in the database.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-
-                LoadReservationsGrid();
-                LoadAvailableRooms();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error confirming reservation: " + ex.Message, "Exception", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private void btnCancel_Click(object sender, EventArgs e)
-        {
-            if (dgvReservations.SelectedRows.Count == 0) return;
-
-            try
-            {
-                var row = dgvReservations.SelectedRows[0];
-                int[] reservationIds = row.Cells["AllReservationIds"].Value.ToString()
-                    .Split(',')
-                    .Select(int.Parse)
-                    .ToArray();
-
-                int[] roomIds = row.Cells["AllRoomIds"].Value.ToString()
-                    .Split(',')
-                    .Select(int.Parse)
-                    .ToArray();
-
-                string roomsText = row.Cells["Rooms"].Value.ToString();
-                string prompt = reservationIds.Length > 1
-                    ? $"Cancel all {reservationIds.Length} linked reservations (Rooms {roomsText}) and restore room availability?"
-                    : $"Cancel Reservation #{reservationIds[0]} and restore Room {roomsText} availability?";
-
-                if (MessageBox.Show(prompt, "Cancel Booking", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
-                {
-                    bool allCancelled = true;
-                    for (int i = 0; i < reservationIds.Length; i++)
-                    {
-                        if (!reservationController.CancelBooking(reservationIds[i], roomIds[i]))
-                        {
-                            allCancelled = false;
-                        }
-                    }
-
-                    if (!allCancelled)
-                    {
-                        MessageBox.Show("One or more linked reservations failed to cancel in the database.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-
-                    LoadReservationsGrid();
-                    LoadAvailableRooms();
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Failed to cancel reservation: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private void txtGuestSearch_TextChanged(object sender, EventArgs e)
-        {
-            string searchInput = txtGuestSearch.Text.Trim();
-            if (string.IsNullOrWhiteSpace(searchInput))
-            {
-                resolvedGuestId = 0;
-                resolvedGuestDisplay = string.Empty;
-                txtGuestSearch.ForeColor = Color.Red;
+                MessageBox.Show($"Please select {roomsNeeded} room(s) before proceeding.",
+                    "Selection Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
+            int adults = GetSelectedAdults();
+            if (selectedRooms.Sum(r => r.PaxCount) < adults)
+            {
+                MessageBox.Show($"Selected room capacity must accommodate at least {adults} adult(s).",
+                    "Room Capacity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            BookNowNavigationEventArgs args = new BookNowNavigationEventArgs
+            {
+                CheckInDate = dtpCheckIn.Value.Date,
+                CheckOutDate = dtpCheckOut.Value.Date,
+                Adults = adults,
+                Children = GetSelectedChildren(),
+                RoomsNeeded = roomsNeeded,
+                SelectedRooms = selectedRooms.ToList()
+            };
+
+            BookNowRequested?.Invoke(this, args);
+        }
+
+        private Image? LoadRoomImage(string typeName, int bedCount, string? dbImagePath, bool darken)
+        {
+            string? resolved = ResolveImagePath(typeName, bedCount, dbImagePath);
+            if (string.IsNullOrEmpty(resolved) || !File.Exists(resolved))
+            {
+                return null;
+            }
+
             try
             {
-                bool isMatchFound = false;
-
-                if (long.TryParse(searchInput, out _) && searchInput.Length > 9)
+                using (Image src = Image.FromFile(resolved))
                 {
-                    var allGuests = guestController.GetGuests(true);
-                    var found = allGuests.Find(g => g.ContactNo == searchInput);
-                    if (found != null)
+                    Bitmap bmp = new Bitmap(src);
+                    if (darken)
                     {
-                        resolvedGuestId = found.GuestId;
-                        resolvedGuestDisplay = $"{found.FirstName} {found.LastName} ({found.ContactNo})";
-                        isMatchFound = true;
+                        using (Graphics g = Graphics.FromImage(bmp))
+                        using (SolidBrush overlay = new SolidBrush(Color.FromArgb(145, 15, 23, 42)))
+                        {
+                            g.FillRectangle(overlay, 0, 0, bmp.Width, bmp.Height);
+                        }
                     }
-                }
-                else
-                {
-                    var matchedGuests = guestController.SearchGuests(searchInput, true);
-                    if (matchedGuests != null && matchedGuests.Count == 1)
-                    {
-                        resolvedGuestId = matchedGuests[0].GuestId;
-                        resolvedGuestDisplay = $"{matchedGuests[0].FirstName} {matchedGuests[0].LastName} ({matchedGuests[0].ContactNo})";
-                        isMatchFound = true;
-                    }
-                }
-
-                if (isMatchFound)
-                {
-                    txtGuestSearch.ForeColor = Color.Blue;
-                }
-                else
-                {
-                    resolvedGuestId = 0;
-                    resolvedGuestDisplay = string.Empty;
-                    txtGuestSearch.ForeColor = Color.Red;
+                    return bmp;
                 }
             }
             catch
             {
-                resolvedGuestId = 0;
-                resolvedGuestDisplay = string.Empty;
-                txtGuestSearch.ForeColor = Color.Red;
+                return null;
             }
         }
 
-        private void btnEditMultiRoom_Click(object sender, EventArgs e)
+        private static string? ResolveImagePath(string typeName, int bedCount, string? dbImagePath)
         {
-            OpenMultiRoomDialog();
+            string? imagesDir = FindImagesDirectory();
+            if (string.IsNullOrEmpty(imagesDir)) return null;
+
+            string safeTier = string.IsNullOrWhiteSpace(typeName) ? "Economy" : typeName.Trim();
+            int safeBed = Math.Clamp(bedCount, 1, 3);
+
+            string[] candidates =
+            {
+                !string.IsNullOrWhiteSpace(dbImagePath) ? Path.Combine(imagesDir, Path.GetFileName(dbImagePath)) : string.Empty,
+                Path.Combine(imagesDir, $"{safeTier}{safeBed}Bed.jpg"),
+                Path.Combine(imagesDir, $"{safeTier}{safeBed}Bed.png"),
+                Path.Combine(imagesDir, $"{safeTier}1Bed.jpg"),
+                Path.Combine(imagesDir, $"{safeTier}1Bed.png")
+            };
+
+            return candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
         }
+
+        private static string? FindImagesDirectory()
+        {
+            DirectoryInfo? dir = new DirectoryInfo(Application.StartupPath);
+            for (int i = 0; i < 6 && dir != null; i++)
+            {
+                string candidate = Path.Combine(dir.FullName, "Images");
+                if (Directory.Exists(candidate))
+                {
+                    return candidate;
+                }
+                dir = dir.Parent;
+            }
+            return null;
+        }
+    }
+
+    public class BookNowNavigationEventArgs : EventArgs
+    {
+        public DateTime CheckInDate { get; set; }
+        public DateTime CheckOutDate { get; set; }
+        public int Adults { get; set; }
+        public int Children { get; set; }
+        public int RoomsNeeded { get; set; }
+        public List<SelectedRoomItem> SelectedRooms { get; set; } = new List<SelectedRoomItem>();
     }
 }

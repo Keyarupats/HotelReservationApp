@@ -73,11 +73,12 @@
             // 
             // dtpViewDate
             // 
-            dtpViewDate.CustomFormat = "yyyy-MM-dd";
+            dtpViewDate.CustomFormat = "MMM dd, yyyy";
             dtpViewDate.Font = new Font("Segoe UI", 11F);
-            dtpViewDate.Location = new Point(391, 20);
+            dtpViewDate.Format = DateTimePickerFormat.Custom;
+            dtpViewDate.Location = new Point(398, 20);
             dtpViewDate.Name = "dtpViewDate";
-            dtpViewDate.Size = new Size(312, 32);
+            dtpViewDate.Size = new Size(220, 32);
             dtpViewDate.TabIndex = 4;
             dtpViewDate.ValueChanged += dtpViewDate_ValueChanged;
             // 
