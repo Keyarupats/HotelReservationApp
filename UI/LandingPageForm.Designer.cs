@@ -38,11 +38,11 @@
             panel2 = new Panel();
             flpNav = new FlowLayoutPanel();
             lblHome = new Label();
+            lblReservation = new Label();
+            lblWalkIn = new Label();
+            lblBilling = new Label();
             lblRoom = new Label();
             lblGuests = new Label();
-            lblReservation = new Label();
-            lblCheckIn = new Label();
-            lblBilling = new Label();
             lblReceipt = new Label();
             pnlContent = new Panel();
             panel1.SuspendLayout();
@@ -139,11 +139,11 @@
             // 
             flpNav.BackColor = Color.Transparent;
             flpNav.Controls.Add(lblHome);
+            flpNav.Controls.Add(lblReservation);
+            flpNav.Controls.Add(lblWalkIn);
+            flpNav.Controls.Add(lblBilling);
             flpNav.Controls.Add(lblRoom);
             flpNav.Controls.Add(lblGuests);
-            flpNav.Controls.Add(lblReservation);
-            flpNav.Controls.Add(lblCheckIn);
-            flpNav.Controls.Add(lblBilling);
             flpNav.Controls.Add(lblReceipt);
             flpNav.Dock = DockStyle.Fill;
             flpNav.Location = new Point(0, 0);
@@ -166,82 +166,82 @@
             lblHome.Text = "Home";
             lblHome.Click += lblHome_Click;
             // 
+            // lblReservation
+            // 
+            lblReservation.AutoSize = true;
+            lblReservation.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lblReservation.Location = new Point(179, 26);
+            lblReservation.Margin = new Padding(12, 8, 18, 0);
+            lblReservation.Name = "lblReservation";
+            lblReservation.Padding = new Padding(12, 6, 12, 6);
+            lblReservation.Size = new Size(160, 43);
+            lblReservation.TabIndex = 1;
+            lblReservation.Text = "Reservation";
+            lblReservation.Click += lblReservation_Click;
+            // 
+            // lblWalkIn
+            // 
+            lblWalkIn.AutoSize = true;
+            lblWalkIn.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lblWalkIn.Location = new Point(369, 26);
+            lblWalkIn.Margin = new Padding(12, 8, 18, 0);
+            lblWalkIn.Name = "lblWalkIn";
+            lblWalkIn.Padding = new Padding(12, 6, 12, 6);
+            lblWalkIn.Size = new Size(128, 43);
+            lblWalkIn.TabIndex = 2;
+            lblWalkIn.Text = "Walk-In";
+            lblWalkIn.Click += lblWalkIn_Click;
+            // 
+            // lblBilling
+            // 
+            lblBilling.AutoSize = true;
+            lblBilling.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lblBilling.Location = new Point(527, 26);
+            lblBilling.Margin = new Padding(12, 8, 18, 0);
+            lblBilling.Name = "lblBilling";
+            lblBilling.Padding = new Padding(12, 6, 12, 6);
+            lblBilling.Size = new Size(145, 43);
+            lblBilling.TabIndex = 3;
+            lblBilling.Text = "Check-Out";
+            lblBilling.Click += lblBilling_Click;
+            // 
             // lblRoom
             // 
             lblRoom.AutoSize = true;
             lblRoom.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblRoom.Location = new Point(179, 26);
+            lblRoom.Location = new Point(702, 26);
             lblRoom.Margin = new Padding(12, 8, 18, 0);
             lblRoom.Name = "lblRoom";
             lblRoom.Padding = new Padding(12, 6, 12, 6);
-            lblRoom.Size = new Size(109, 43);
-            lblRoom.TabIndex = 1;
-            lblRoom.Text = "Rooms";
+            lblRoom.Size = new Size(155, 43);
+            lblRoom.TabIndex = 4;
+            lblRoom.Text = "Room Status";
             lblRoom.Click += lblRoom_Click;
             // 
             // lblGuests
             // 
             lblGuests.AutoSize = true;
             lblGuests.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblGuests.Location = new Point(318, 26);
+            lblGuests.Location = new Point(887, 26);
             lblGuests.Margin = new Padding(12, 8, 18, 0);
             lblGuests.Name = "lblGuests";
             lblGuests.Padding = new Padding(12, 6, 12, 6);
-            lblGuests.Size = new Size(107, 43);
-            lblGuests.TabIndex = 2;
-            lblGuests.Text = "Guests";
+            lblGuests.Size = new Size(180, 43);
+            lblGuests.TabIndex = 5;
+            lblGuests.Text = "Guest Directory";
             lblGuests.Click += lblGuests_Click;
-            // 
-            // lblReservation
-            // 
-            lblReservation.AutoSize = true;
-            lblReservation.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblReservation.Location = new Point(455, 26);
-            lblReservation.Margin = new Padding(12, 8, 18, 0);
-            lblReservation.Name = "lblReservation";
-            lblReservation.Padding = new Padding(12, 6, 12, 6);
-            lblReservation.Size = new Size(160, 43);
-            lblReservation.TabIndex = 3;
-            lblReservation.Text = "Reservation";
-            lblReservation.Click += lblReservation_Click;
-            // 
-            // lblCheckIn
-            // 
-            lblCheckIn.AutoSize = true;
-            lblCheckIn.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblCheckIn.Location = new Point(645, 26);
-            lblCheckIn.Margin = new Padding(12, 8, 18, 0);
-            lblCheckIn.Name = "lblCheckIn";
-            lblCheckIn.Padding = new Padding(12, 6, 12, 6);
-            lblCheckIn.Size = new Size(128, 43);
-            lblCheckIn.TabIndex = 4;
-            lblCheckIn.Text = "Check-In";
-            lblCheckIn.Click += lblCheckIn_Click;
-            // 
-            // lblBilling
-            // 
-            lblBilling.AutoSize = true;
-            lblBilling.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblBilling.Location = new Point(803, 26);
-            lblBilling.Margin = new Padding(12, 8, 18, 0);
-            lblBilling.Name = "lblBilling";
-            lblBilling.Padding = new Padding(12, 6, 12, 6);
-            lblBilling.Size = new Size(262, 43);
-            lblBilling.TabIndex = 5;
-            lblBilling.Text = "Check-Out and Billing";
-            lblBilling.Click += lblBilling_Click;
             // 
             // lblReceipt
             // 
             lblReceipt.AutoSize = true;
             lblReceipt.Font = new Font("Segoe UI Semibold", 13.7454548F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblReceipt.Location = new Point(1095, 26);
+            lblReceipt.Location = new Point(1097, 26);
             lblReceipt.Margin = new Padding(12, 8, 18, 0);
             lblReceipt.Name = "lblReceipt";
             lblReceipt.Padding = new Padding(12, 6, 12, 6);
-            lblReceipt.Size = new Size(114, 43);
+            lblReceipt.Size = new Size(195, 43);
             lblReceipt.TabIndex = 6;
-            lblReceipt.Text = "Receipt";
+            lblReceipt.Text = "Receipt Summary";
             lblReceipt.Click += lblReceipt_Click;
             // 
             // pnlContent
@@ -285,7 +285,7 @@
         private Label lblReceipt;
         private Label lblBilling;
         private Label lblReservation;
-        private Label lblCheckIn;
+        private Label lblWalkIn;
         private Label lblGuests;
         private Label lblRoom;
         private Panel pnlContent;
