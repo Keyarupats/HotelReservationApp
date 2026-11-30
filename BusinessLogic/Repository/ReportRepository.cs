@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using Microsoft.Data.SqlClient; // Switch to System.Data.SqlClient if needed
+using Microsoft.Data.SqlClient;
 using Model;
 
 namespace HotelReservation.BusinessLogic.Repository
@@ -15,100 +15,133 @@ namespace HotelReservation.BusinessLogic.Repository
             connectionString = DatabaseConfig.ConnectionString;
         }
 
-        public List<RoomTypeReportRow> GetRevenueAndStaysByRoomType(DateTime startDate, DateTime endDate)
+        public List<RevenueReportRow> GetRevenueReport(int year, int? month, string tier = "ALL")
         {
-            var rows = new List<RoomTypeReportRow>();
+            List<RevenueReportRow> list = new List<RevenueReportRow>();
 
-            string query = @"
-                SELECT 
-                    rt.TypeName AS RoomType,
-                    COUNT(res.ReservationId) AS StaysCompleted,
-                    ISNULL(SUM(
-                        CASE 
-                            WHEN res.AmountPaid > 0 THEN (res.AmountPaid - res.ChangeDue)
-                            ELSE res.TotalAmount 
-                        END
-                    ), 0.00) AS TotalGeneratedRevenue
-                FROM tblRoomTypes rt
-                LEFT JOIN tblRooms r ON rt.RoomTypeId = r.RoomTypeId
-                LEFT JOIN tblReservations res 
-                    ON r.RoomId = res.RoomId
-                    AND res.Status = 'Completed'
-                    AND CAST(ISNULL(res.ActualCheckOutDateTime, res.ExpectedCheckOutDateTime) AS DATE) >= @StartDate
-                    AND CAST(ISNULL(res.ActualCheckOutDateTime, res.ExpectedCheckOutDateTime) AS DATE) <= @EndDate
-                GROUP BY rt.RoomTypeId, rt.TypeName
-                ORDER BY rt.RoomTypeId ASC;";
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetRevenueReport", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Year", year);
+            cmd.Parameters.AddWithValue("@Month", month.HasValue ? month.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@Tier", string.IsNullOrWhiteSpace(tier) ? "ALL" : tier);
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            using (SqlCommand cmd = new SqlCommand(query, conn))
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
             {
-                cmd.Parameters.Add("@StartDate", SqlDbType.Date).Value = startDate.Date;
-                cmd.Parameters.Add("@EndDate", SqlDbType.Date).Value = endDate.Date;
-
-                conn.Open();
-                using (SqlDataReader reader = cmd.ExecuteReader())
+                list.Add(new RevenueReportRow
                 {
-                    while (reader.Read())
-                    {
-                        rows.Add(new RoomTypeReportRow
-                        {
-                            RoomType = reader["RoomType"].ToString(),
-                            StaysCompleted = Convert.ToInt32(reader["StaysCompleted"]),
-                            TotalGeneratedRevenue = Convert.ToDecimal(reader["TotalGeneratedRevenue"])
-                        });
-                    }
-                }
+                    ReservationId = Convert.ToInt32(reader["ReservationId"]),
+                    ReservationCode = reader["ReservationCode"].ToString() ?? string.Empty,
+                    GuestId = Convert.ToInt32(reader["GuestId"]),
+                    GuestName = reader["GuestName"].ToString() ?? string.Empty,
+                    Rooms = reader["Rooms"] == DBNull.Value ? string.Empty : reader["Rooms"].ToString() ?? string.Empty,
+                    Tiers = reader["Tiers"] == DBNull.Value ? string.Empty : reader["Tiers"].ToString() ?? string.Empty,
+                    CheckInDate = Convert.ToDateTime(reader["CheckInDate"]),
+                    CheckOutDate = Convert.ToDateTime(reader["CheckOutDate"]),
+                    Revenue = Convert.ToDecimal(reader["Revenue"])
+                });
             }
 
-            return rows;
+            return list;
         }
 
-        public decimal GetOccupancyRate(DateTime startDate, DateTime endDate)
+        public List<OccupancyReportRow> GetOccupancyReport(int year, int? month, string tier = "ALL")
         {
-            string query = @"
-                DECLARE @TotalDays INT = DATEDIFF(DAY, @StartDate, @EndDate) + 1;
-                DECLARE @ActiveRooms INT = (SELECT COUNT(*) FROM tblRooms WHERE Status <> 'Maintenance');
+            List<OccupancyReportRow> list = new List<OccupancyReportRow>();
 
-                IF (@TotalDays <= 0 OR @ActiveRooms <= 0)
-                BEGIN
-                    SELECT CAST(0.00 AS DECIMAL(5,2));
-                    RETURN;
-                END
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetOccupancyReport", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Year", year);
+            cmd.Parameters.AddWithValue("@Month", month.HasValue ? month.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@Tier", string.IsNullOrWhiteSpace(tier) ? "ALL" : tier);
 
-                ;WITH DateSeries AS (
-                    SELECT @StartDate AS ReportDate
-                    UNION ALL
-                    SELECT DATEADD(DAY, 1, ReportDate)
-                    FROM DateSeries
-                    WHERE ReportDate < @EndDate
-                )
-                SELECT 
-                    CAST(
-                        (COUNT(DISTINCT CONCAT(res.RoomId, '_', CONVERT(VARCHAR(10), ds.ReportDate, 120))) * 100.0) 
-                        / (@ActiveRooms * @TotalDays)
-                    AS DECIMAL(5,2))
-                FROM DateSeries ds
-                LEFT JOIN tblReservations res
-                    ON res.Status IN ('Confirmed', 'Occupied', 'Completed')
-                    AND CAST(ISNULL(res.ActualCheckInDateTime, res.CheckInDateTime) AS DATE) <= ds.ReportDate
-                    AND CAST(ISNULL(res.ActualCheckOutDateTime, res.ExpectedCheckOutDateTime) AS DATE) >= ds.ReportDate
-                OPTION (MAXRECURSION 3660);";
-
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            using (SqlCommand cmd = new SqlCommand(query, conn))
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
             {
-                cmd.Parameters.Add("@StartDate", SqlDbType.Date).Value = startDate.Date;
-                cmd.Parameters.Add("@EndDate", SqlDbType.Date).Value = endDate.Date;
-
-                conn.Open();
-                object result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
+                list.Add(new OccupancyReportRow
                 {
-                    decimal rate = Convert.ToDecimal(result);
-                    return rate > 100m ? 100m : rate;
-                }
-                return 0m;
+                    RoomId = Convert.ToInt32(reader["RoomId"]),
+                    TypeName = reader["TypeName"].ToString() ?? string.Empty,
+                    BedCount = Convert.ToInt32(reader["BedCount"]),
+                    OccupiedNights = Convert.ToInt32(reader["OccupiedNights"]),
+                    AvailableNights = Convert.ToInt32(reader["AvailableNights"]),
+                    OccupancyRate = Convert.ToDecimal(reader["OccupancyRate"])
+                });
             }
+
+            return list;
+        }
+
+        public List<GuestReportRow> GetGuestReport(int year, int? month, string tier = "ALL")
+        {
+            List<GuestReportRow> list = new List<GuestReportRow>();
+
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetGuestReport", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Year", year);
+            cmd.Parameters.AddWithValue("@Month", month.HasValue ? month.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@Tier", string.IsNullOrWhiteSpace(tier) ? "ALL" : tier);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new GuestReportRow
+                {
+                    GuestId = Convert.ToInt32(reader["GuestId"]),
+                    GuestCode = reader["GuestCode"].ToString() ?? string.Empty,
+                    GuestName = reader["GuestName"].ToString() ?? string.Empty,
+                    ContactNo = reader["ContactNo"].ToString() ?? string.Empty,
+                    IDType = reader["IDType"].ToString() ?? string.Empty,
+                    IDNum = reader["IDNum"].ToString() ?? string.Empty,
+                    TotalBookings = Convert.ToInt32(reader["TotalBookings"]),
+                    TotalRoomsBooked = Convert.ToInt32(reader["TotalRoomsBooked"]),
+                    TotalBilled = Convert.ToDecimal(reader["TotalBilled"]),
+                    LastStay = Convert.ToDateTime(reader["LastStay"])
+                });
+            }
+
+            return list;
+        }
+
+        public List<ReservationReportRow> GetReservationReport(int year, int? month, string tier = "ALL")
+        {
+            List<ReservationReportRow> list = new List<ReservationReportRow>();
+
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetReservationReport", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Year", year);
+            cmd.Parameters.AddWithValue("@Month", month.HasValue ? month.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@Tier", string.IsNullOrWhiteSpace(tier) ? "ALL" : tier);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new ReservationReportRow
+                {
+                    ReservationId = Convert.ToInt32(reader["ReservationId"]),
+                    ReservationCode = reader["ReservationCode"].ToString() ?? string.Empty,
+                    GuestName = reader["GuestName"].ToString() ?? string.Empty,
+                    Rooms = reader["Rooms"] == DBNull.Value ? string.Empty : reader["Rooms"].ToString() ?? string.Empty,
+                    Tiers = reader["Tiers"] == DBNull.Value ? string.Empty : reader["Tiers"].ToString() ?? string.Empty,
+                    BookedDate = Convert.ToDateTime(reader["BookedDate"]),
+                    CheckInDate = Convert.ToDateTime(reader["CheckInDate"]),
+                    CheckOutDate = Convert.ToDateTime(reader["CheckOutDate"]),
+                    Nights = Convert.ToInt32(reader["Nights"]),
+                    Status = reader["Status"].ToString() ?? string.Empty,
+                    GrossTotal = Convert.ToDecimal(reader["GrossTotal"]),
+                    DownPayment = Convert.ToDecimal(reader["DownPayment"])
+                });
+            }
+
+            return list;
         }
     }
 }

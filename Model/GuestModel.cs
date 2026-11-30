@@ -5,44 +5,36 @@ namespace Model
     public class GuestModel
     {
         public int GuestId { get; set; }
-        public string GuestCode { get; set; }
-        public string ContactNo { get; set; }
-        public string FirstName { get; set; }
-        public string LastName { get; set; }
-        public string MI { get; set; }
+        public string GuestCode { get; set; } = string.Empty;
+        public string ContactNo { get; set; } = string.Empty;
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string? MI { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public DateTime DateOfBirth { get; set; }
         public int Age { get; set; }
-        public string Address { get; set; }
-        public string Email { get; set; }
-        public string IDType { get; set; }
-        public string IDNum { get; set; }
-        public bool IsActive { get; set; }
-        public DateTime CreatedAt { get; set; }
+        public string? Address { get; set; }
+        public string Email { get; set; } = string.Empty;
+        public string IDType { get; set; } = string.Empty;
+        public string IDNum { get; set; } = string.Empty;
+        public bool IsActive { get; set; } = true;
+        public string GuestStatus { get; set; } = "Active";
+        public DateTime CreatedAt { get; set; } = DateTime.Now;
 
-        public string FullName
+        public string DisplayFullName =>
+            string.IsNullOrWhiteSpace(FullName)
+                ? (string.IsNullOrWhiteSpace(MI) ? $"{FirstName} {LastName}".Trim() : $"{FirstName} {MI}. {LastName}".Trim())
+                : FullName;
+
+        public static int ComputeAge(DateTime dateOfBirth)
         {
-            get
+            DateTime today = DateTime.Today;
+            int age = today.Year - dateOfBirth.Year;
+            if (dateOfBirth.Date > today.AddYears(-age))
             {
-                if (string.IsNullOrWhiteSpace(MI))
-                {
-                    return FirstName + " " + LastName;
-                }
-                return FirstName + " " + MI + ". " + LastName;
+                age--;
             }
-        }
-
-        public GuestModel()
-        {
-            GuestCode = string.Empty;
-            ContactNo = string.Empty;
-            FirstName = string.Empty;
-            LastName = string.Empty;
-            MI = string.Empty;
-            Address = string.Empty;
-            Email = string.Empty;
-            IDType = string.Empty;
-            IDNum = string.Empty;
-            IsActive = true;
-            CreatedAt = DateTime.Now;
+            return age;
         }
     }
 }

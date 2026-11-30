@@ -1,244 +1,160 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
+using System.Linq;
+using Microsoft.Data.SqlClient;
 using Model;
 
 namespace HotelReservation.BusinessLogic.Repository
 {
     public class ReservationRepository
     {
-        private string connectionString;
+        private readonly string connectionString;
 
         public ReservationRepository()
         {
             connectionString = DatabaseConfig.ConnectionString;
         }
 
-        public int CreateReservation(ReservationModel res)
+        public BookingResultModel CreateBooking(BookingRequestModel request)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            string roomsCsv = string.Join(",", request.SelectedRooms.Select(r => $"{r.RoomId}:{r.PaxCount}"));
+
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spCreateBooking", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@GuestId", request.GuestId);
+            cmd.Parameters.Add("@CheckInDate", SqlDbType.Date).Value = request.CheckInDate.Date;
+            cmd.Parameters.Add("@CheckOutDate", SqlDbType.Date).Value = request.CheckOutDate.Date;
+            cmd.Parameters.AddWithValue("@Adults", request.Adults);
+            cmd.Parameters.AddWithValue("@Children", request.Children);
+            cmd.Parameters.AddWithValue("@RollawayCount", request.RollawayCount);
+            cmd.Parameters.AddWithValue("@RoomsCsv", roomsCsv);
+            cmd.Parameters.AddWithValue("@PaymentMode", request.PaymentMode);
+            cmd.Parameters.AddWithValue("@AmountPaid", request.AmountPaid);
+            cmd.Parameters.AddWithValue("@ReferenceNo", string.IsNullOrWhiteSpace(request.ReferenceNo) ? DBNull.Value : request.ReferenceNo.Trim());
+            cmd.Parameters.AddWithValue("@DiscountType", string.IsNullOrWhiteSpace(request.DiscountType) ? "Regular" : request.DiscountType);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            if (reader.Read())
             {
-                using (SqlCommand cmd = new SqlCommand("spCreateReservation", conn))
+                return new BookingResultModel
                 {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("@GuestId", res.GuestId);
-                    cmd.Parameters.AddWithValue("@RoomId", res.RoomId);
-                    cmd.Parameters.AddWithValue("@Adults", res.Adults);
-                    cmd.Parameters.AddWithValue("@Children", res.Children);
-                    cmd.Parameters.AddWithValue("@CheckInDateTime", res.CheckInDateTime);
-                    cmd.Parameters.AddWithValue("@ExpectedCheckOutDateTime", res.ExpectedCheckOutDateTime);
-                    cmd.Parameters.AddWithValue("@RatePerAdult", res.RatePerAdult);
-                    cmd.Parameters.AddWithValue("@TotalAmount", res.TotalAmount);
-
-                    if (string.IsNullOrEmpty(res.Status))
-                    {
-                        cmd.Parameters.AddWithValue("@Status", "Pending");
-                    }
-                    else
-                    {
-                        cmd.Parameters.AddWithValue("@Status", res.Status);
-                    }
-
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    if (result != null)
-                    {
-                        return Convert.ToInt32(result);
-                    }
-                    return 0;
-                }
+                    ReservationId = Convert.ToInt32(reader["ReservationId"]),
+                    ReservationCode = reader["ReservationCode"].ToString() ?? string.Empty,
+                    GrossTotal = Convert.ToDecimal(reader["GrossTotal"]),
+                    DownPayment = Convert.ToDecimal(reader["DownPayment"])
+                };
             }
+
+            throw new InvalidOperationException("Failed to create booking.");
         }
 
-        public List<ReservationModel> GetReservations(string statusFilter, DateTime? filterDate)
+        public BookingResultModel CreateWalkIn(BookingRequestModel request)
         {
-            List<ReservationModel> list = new List<ReservationModel>();
+            string roomsCsv = string.Join(",", request.SelectedRooms.Select(r => $"{r.RoomId}:{r.PaxCount}"));
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spCreateWalkIn", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@GuestId", request.GuestId);
+            cmd.Parameters.Add("@CheckOutDate", SqlDbType.Date).Value = request.CheckOutDate.Date;
+            cmd.Parameters.AddWithValue("@Adults", request.Adults);
+            cmd.Parameters.AddWithValue("@Children", request.Children);
+            cmd.Parameters.AddWithValue("@RollawayCount", request.RollawayCount);
+            cmd.Parameters.AddWithValue("@RoomsCsv", roomsCsv);
+            cmd.Parameters.AddWithValue("@PaymentMode", request.PaymentMode);
+            cmd.Parameters.AddWithValue("@AmountPaid", request.AmountPaid);
+            cmd.Parameters.AddWithValue("@ReferenceNo", string.IsNullOrWhiteSpace(request.ReferenceNo) ? DBNull.Value : request.ReferenceNo.Trim());
+            cmd.Parameters.AddWithValue("@DiscountType", string.IsNullOrWhiteSpace(request.DiscountType) ? "Regular" : request.DiscountType);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            if (reader.Read())
             {
-                using (SqlCommand cmd = new SqlCommand("spGetReservations", conn))
+                return new BookingResultModel
                 {
-                    cmd.CommandType = CommandType.StoredProcedure;
-
-                    if (string.IsNullOrEmpty(statusFilter))
-                    {
-                        cmd.Parameters.AddWithValue("@StatusFilter", "ALL");
-                    }
-                    else
-                    {
-                        cmd.Parameters.AddWithValue("@StatusFilter", statusFilter);
-                    }
-
-                    if (filterDate.HasValue)
-                    {
-                        cmd.Parameters.AddWithValue("@FilterDate", filterDate.Value);
-                    }
-                    else
-                    {
-                        cmd.Parameters.AddWithValue("@FilterDate", DBNull.Value);
-                    }
-
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            ReservationModel res = new ReservationModel();
-                            res.ReservationId = Convert.ToInt32(reader["ReservationId"]);
-                            res.ReservationCode = reader["ReservationCode"].ToString();
-                            res.GuestId = Convert.ToInt32(reader["GuestId"]);
-                            res.GuestName = reader["GuestName"].ToString();
-                            res.ContactNo = reader["ContactNo"].ToString();
-                            res.RoomId = Convert.ToInt32(reader["RoomId"]);
-                            res.TypeName = reader["TypeName"].ToString();
-                            res.Adults = Convert.ToInt32(reader["Adults"]);
-                            res.Children = Convert.ToInt32(reader["Children"]);
-                            res.CheckInDateTime = Convert.ToDateTime(reader["CheckInDateTime"]);
-                            res.ExpectedCheckOutDateTime = Convert.ToDateTime(reader["ExpectedCheckOutDateTime"]);
-
-                            if (reader["ActualCheckInDateTime"] != DBNull.Value)
-                            {
-                                res.ActualCheckInDateTime = Convert.ToDateTime(reader["ActualCheckInDateTime"]);
-                            }
-
-                            if (reader["ActualCheckOutDateTime"] != DBNull.Value)
-                            {
-                                res.ActualCheckOutDateTime = Convert.ToDateTime(reader["ActualCheckOutDateTime"]);
-                            }
-
-                            res.RatePerAdult = Convert.ToDecimal(reader["RatePerAdult"]);
-                            res.TotalAmount = Convert.ToDecimal(reader["TotalAmount"]);
-
-                            if (reader["PaymentMethod"] != DBNull.Value)
-                            {
-                                res.PaymentMethod = reader["PaymentMethod"].ToString();
-                            }
-
-                            if (reader["PaymentReference"] != DBNull.Value)
-                            {
-                                res.PaymentReference = reader["PaymentReference"].ToString();
-                            }
-
-                            res.AmountPaid = Convert.ToDecimal(reader["AmountPaid"]);
-                            res.ChangeDue = Convert.ToDecimal(reader["ChangeDue"]);
-                            res.Status = reader["Status"].ToString();
-
-                            list.Add(res);
-                        }
-                    }
-                }
+                    ReservationId = Convert.ToInt32(reader["ReservationId"]),
+                    ReservationCode = reader["ReservationCode"].ToString() ?? string.Empty,
+                    GrossTotal = Convert.ToDecimal(reader["GrossTotal"]),
+                    DownPayment = 0.00m
+                };
             }
+
+            throw new InvalidOperationException("Failed to create walk-in booking.");
+        }
+
+        public List<ArrivingGuestRowModel> GetArrivingGuests(string dateFilter, string keyword = "")
+        {
+            List<ArrivingGuestRowModel> list = new List<ArrivingGuestRowModel>();
+
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spGetArrivingGuests", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@DateFilter", string.IsNullOrWhiteSpace(dateFilter) ? "Today" : dateFilter);
+            cmd.Parameters.AddWithValue("@Keyword", keyword ?? string.Empty);
+
+            conn.Open();
+            using SqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new ArrivingGuestRowModel
+                {
+                    ReservationId = Convert.ToInt32(reader["ReservationId"]),
+                    ReservationCode = reader["ReservationCode"].ToString() ?? string.Empty,
+                    GuestFullName = reader["GuestFullName"].ToString() ?? string.Empty,
+                    Rooms = reader["Rooms"] == DBNull.Value ? string.Empty : reader["Rooms"].ToString() ?? string.Empty,
+                    RoomCount = Convert.ToInt32(reader["RoomCount"]),
+                    BookedDate = Convert.ToDateTime(reader["BookedDate"]),
+                    CheckInDate = Convert.ToDateTime(reader["CheckInDate"]),
+                    CheckOutDate = Convert.ToDateTime(reader["CheckOutDate"]),
+                    Nights = Convert.ToInt32(reader["Nights"]),
+                    Adults = Convert.ToInt32(reader["Adults"]),
+                    Children = Convert.ToInt32(reader["Children"]),
+                    RollawayCount = Convert.ToInt32(reader["RollawayCount"]),
+                    RoomCharge = Convert.ToDecimal(reader["RoomCharge"]),
+                    DiscountType = reader["DiscountType"] == DBNull.Value ? "Regular" : reader["DiscountType"].ToString() ?? "Regular",
+                    DiscountRate = reader["DiscountRate"] == DBNull.Value ? 0.00m : Convert.ToDecimal(reader["DiscountRate"]),
+                    DiscountAmount = reader["DiscountAmount"] == DBNull.Value ? 0.00m : Convert.ToDecimal(reader["DiscountAmount"]),
+                    IDType = reader["IDType"].ToString() ?? string.Empty,
+                    IDNum = reader["IDNum"].ToString() ?? string.Empty,
+                    Status = reader["Status"].ToString() ?? string.Empty,
+                    GrossTotal = Convert.ToDecimal(reader["GrossTotal"]),
+                    TotalPaid = Convert.ToDecimal(reader["TotalPaid"]),
+                    BalanceDue = Convert.ToDecimal(reader["BalanceDue"])
+                });
+            }
+
             return list;
         }
 
-        public bool UpdateReservationStatus(int reservationId, string newStatus)
+        public bool CheckInGuest(int reservationId, int? rollawayCount, PaymentInputModel payment)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            {
-                string query = "UPDATE tblReservations SET Status = @NewStatus WHERE ReservationId = @ReservationId";
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spCheckInGuest", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@ReservationId", reservationId);
+            cmd.Parameters.AddWithValue("@RollawayCount", rollawayCount.HasValue ? rollawayCount.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@PaymentMode", string.IsNullOrWhiteSpace(payment.PaymentMode) ? DBNull.Value : payment.PaymentMode);
+            cmd.Parameters.AddWithValue("@AmountPaid", payment.AmountPaid);
+            cmd.Parameters.AddWithValue("@ReferenceNo", string.IsNullOrWhiteSpace(payment.ReferenceNo) ? DBNull.Value : payment.ReferenceNo.Trim());
 
-                using (SqlCommand cmd = new SqlCommand(query, conn))
-                {
-                    cmd.Parameters.Add("@ReservationId", SqlDbType.Int).Value = reservationId;
-                    cmd.Parameters.Add("@NewStatus", SqlDbType.NVarChar, 20).Value = newStatus;
-
-                    conn.Open();
-                    int rows = cmd.ExecuteNonQuery();
-                    return rows > 0;
-                }
-            }
+            conn.Open();
+            object? result = cmd.ExecuteScalar();
+            return result != null && Convert.ToInt32(result) == 1;
         }
 
-        public bool CheckInReservation(int reservationId)
+        public bool CancelReservation(int reservationId)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            {
-                string query = @"
-                    UPDATE tblReservations 
-                    SET Status = 'Occupied',
-                        ActualCheckInDateTime = GETDATE()
-                    WHERE ReservationId = @ReservationId";
+            using SqlConnection conn = new SqlConnection(connectionString);
+            using SqlCommand cmd = new SqlCommand("spCancelReservation", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@ReservationId", reservationId);
 
-                using (SqlCommand cmd = new SqlCommand(query, conn))
-                {
-                    cmd.Parameters.Add("@ReservationId", SqlDbType.Int).Value = reservationId;
-
-                    conn.Open();
-                    int rows = cmd.ExecuteNonQuery();
-                    return rows > 0;
-                }
-            }
-        }
-
-        public DataTable GetArrivingReservations(string keyword)
-        {
-            DataTable dt = new DataTable();
-
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            {
-                string query = @"
-                    SELECT 
-                        r.ReservationId,
-                        r.ReservationCode,
-                        r.GuestId,
-                        g.FirstName + ' ' + g.LastName AS GuestName,
-                        g.ContactNo,
-                        r.RoomId,
-                        rt.TypeName AS RoomType,
-                        r.Adults,
-                        r.Children,
-                        r.TotalAmount,
-                        r.CreatedAt,
-                        r.CheckInDateTime,
-                        r.ExpectedCheckOutDateTime,
-                        r.Status
-                    FROM tblReservations r
-                    INNER JOIN tblGuests g ON r.GuestId = g.GuestId
-                    INNER JOIN tblRooms rm ON r.RoomId = rm.RoomId
-                    INNER JOIN tblRoomTypes rt ON rm.RoomTypeId = rt.RoomTypeId
-                    WHERE r.Status = 'Confirmed'
-                      AND (@Keyword = '' 
-                           OR g.ContactNo LIKE '%' + @Keyword + '%' 
-                           OR g.FirstName LIKE '%' + @Keyword + '%' 
-                           OR g.LastName LIKE '%' + @Keyword + '%'
-                           OR (g.FirstName + ' ' + g.LastName) LIKE '%' + @Keyword + '%'
-                           OR r.ReservationCode LIKE '%' + @Keyword + '%'
-                           OR CAST(r.ReservationId AS VARCHAR) LIKE '%' + @Keyword + '%')
-                    ORDER BY r.CheckInDateTime ASC, r.ReservationId ASC";
-
-                using (SqlCommand cmd = new SqlCommand(query, conn))
-                {
-                    cmd.Parameters.AddWithValue("@Keyword", string.IsNullOrEmpty(keyword) ? "" : keyword);
-
-                    using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
-                    {
-                        adapter.Fill(dt);
-                    }
-                }
-            }
-
-            return dt;
-        }
-
-        public bool SetActualCheckInToScheduled(int reservationId)
-        {
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            {
-                string query = @"
-                    UPDATE tblReservations 
-                    SET ActualCheckInDateTime = CheckInDateTime
-                    WHERE ReservationId = @ReservationId";
-
-                using (SqlCommand cmd = new SqlCommand(query, conn))
-                {
-                    cmd.Parameters.Add("@ReservationId", SqlDbType.Int).Value = reservationId;
-
-                    conn.Open();
-                    int rows = cmd.ExecuteNonQuery();
-                    return rows > 0;
-                }
-            }
+            conn.Open();
+            object? result = cmd.ExecuteScalar();
+            return result != null && Convert.ToInt32(result) == 1;
         }
     }
 }
